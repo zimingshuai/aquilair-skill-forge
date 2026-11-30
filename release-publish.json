@@ -1,3 +1,42 @@
 {
-  "remotes": ["origin", "github"]
+  "remotes": ["origin", "github"],
+  "label": "aquilair-skill-forge",
+  "changelog_doc_url": "https://fxfl684lngi.feishu.cn/wiki/L4KKwjNgmiLl6Xkyr5ycyYqGnig",
+  "install_doc_url": "https://fxfl684lngi.feishu.cn/wiki/HMY7wsA9qiWPJRkuQYmcfKRnnxf",
+  "record": {
+    "group_heading": "业务锻造师记录：",
+    "title_prefix": "业务锻造师"
+  },
+  "overview": {
+    "table_header": "插件包",
+    "title_prefix": "一、当前版本总览（",
+    "row_label": "业务锻造师（aquilair-skill-forge）",
+    "columns": { "version": 1, "date": 2, "summary": 4 }
+  },
+  "install": {
+    "table_header": "安装包",
+    "manifest_row_marker": "aquilair-skill-forge-",
+    "package_name_template": "aquilair-skill-forge-{version_number}.zip",
+    "columns": { "package": 0, "version": 1, "content": 2 },
+    "profile_lead": "业务锻造师",
+    "profile_body": "：技能工厂元技能 3 个（六步流水线创作 / 评估自诊断 / 域知识库）＋ 专家卡「天鹰·业务锻造师」＋ 插件自带工具链（打包 / 巡检 / 用例生成器）与评估协议；支持一键安装链接（见 3.3，明细见《版本与更新记录》）",
+    "note_heading_prefix": "更新说明（",
+    "note_prefix": "③业务锻造师",
+    "note_template": "<p><b>③业务锻造师 {version}</b>——{notes}（见 3.3）</p>",
+    "install_step_prefix": "解压 aquilair-skill-forge-",
+    "current_state_prefix": "现行形态（"
+  },
+  "artifacts": [
+    { "type": "source_snapshot" },
+    { "type": "command",
+      "command": ["{python}", "tools/pack_workbuddy.py", "--out", "{out_dir}"],
+      "manifest": "plugins/skill-forge/.codebuddy-plugin/plugin.json" },
+    { "type": "diffstat" }
+  ],
+  "notify": {
+    "target_type": "chat",
+    "target_id": "oc_ea88fe744b5407fa06e4aa08e53235a3",
+    "identity": "bot",
+    "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n源码快照、WorkBuddy 安装包与改动清单见《版本与更新记录》：{changelog_doc_url}\n\n提醒：WorkBuddy 一键安装链接需在发版后于 WorkBuddy 重新分享，并把新链接更新到主文档 3.3 节。"
+  }
 }
