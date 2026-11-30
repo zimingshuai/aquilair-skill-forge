@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-11-30.3（2026-11-30 12:51）｜1 commits
+- `4820a23` feat(release): 业务仓多包发版同步——install.packages 多包模式（与单包两键互斥）、组合版本合成（本次标签快照与上一发版标签两代推导）、B1/B4/B5/B6 多包规则与步骤7逐包校验；模块拆分 release_publish_sources（准备段）与 release_publish_docs_multi（多包规则）；T7 改指真实文档只读预览；README 补多包模式；新增 e2e（hub 多包线 + 工厂③线复验，测试消息自撤回副本自删）；88+91 断言全绿
+> 要点：多包发版同步：schema/组合版本/多包规则/模块拆分/README
+
 ## push/2026-11-30.2（2026-11-30 11:06）｜1 commits
 - `f489492` feat(release): 业务锻造师启用发版同步飞书——release-publish.json 升完整形态（③条线文档同步 + 通知群机器人身份），新增 tools/pack_workbuddy.py 从插件目录构建 WorkBuddy 安装包（结构与市场装配形态一致）
 > 要点：业务锻造师接入发版同步飞书
