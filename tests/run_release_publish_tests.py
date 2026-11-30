@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from collections import namedtuple
 from contextlib import contextmanager
 from pathlib import Path
@@ -27,10 +28,12 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from release_config import ReleaseConfigError, load_release_config
-from release_publish import (build_artifacts, export_snapshot, plain_notes,
+from release_publish import (build_artifacts, composite_version, export_snapshot, plain_notes,
                              previous_release_tag, read_version_section,
                              resolve_package_name, verify_publish_ready)
-from release_publish_docs import ReleasePublishError, build_idempotency_key
+from release_publish_docs import (ReleasePublishError, build_idempotency_key,
+                                  step_a3, step_b4, step_b5, step_b6)
+from release_publish_docs_multi import _b1_package_cell_multi, _b1_version_cell_multi
 import release_publish_feishu as feishu
 
 # PUBLISH / RELEASE_RECORD：被测脚本路径（子进程运行对象）
@@ -39,6 +42,8 @@ RELEASE_RECORD = REPO_ROOT / "tools" / "release_record.py"
 # PACK_SCRIPT / PACK_MANIFEST：仓库内假打包脚本与清单的相对路径（与正式配置一致）
 PACK_SCRIPT = "plugins/ontology-forge/scripts/pack_workbuddy.py"
 PACK_MANIFEST = "plugins/ontology-forge/.codebuddy-plugin/plugin.json"
+# PACK_SCRIPT_MULTI：多包假打包脚本相对路径（hub 形态，与正式配置一致）
+PACK_SCRIPT_MULTI = "tools/pack_workbuddy.py"
 # NOTE_V061：v0.6.1 默认版本节正文（多行列表，含加粗/反引号/链接各形态）
 NOTE_V061 = ("- 飞书发布联调版：**新增** release_publish 三个模块\n"
              "- 支持工件上传与通知幂等\n- 修复 `dry-run` 的判断\n"
@@ -421,8 +426,9 @@ def case_t7(check) -> None:
     """T7 release_publish --dry-run（真验收靶，只读）：退出 0、输出判断字样、仓库与文档版本号不变。"""
     notify = {"target_type": "chat", "target_id": "oc_ea88fe744b5407fa06e4aa08e53235a3", "identity": "bot",
               "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n{changelog_doc_url}"}
-    real_urls = ("https://fxfl684lngi.feishu.cn/docx/JBPQdCIwao6xNfxgEPCcNQRKnDc",
-                 "https://fxfl684lngi.feishu.cn/docx/K59fd3XuNo2daWximPGcjeq6nnc")
+    # T7 靶：两篇真实文档（dry-run 只读不写，永久有效；此前用的 P2 验收靶副本已按授权删除）
+    real_urls = ("https://fxfl684lngi.feishu.cn/wiki/L4KKwjNgmiLl6Xkyr5ycyYqGnig",
+                 "https://fxfl684lngi.feishu.cn/wiki/HMY7wsA9qiWPJRkuQYmcfKRnnxf")
     with temp_env("pub-t7-") as env:
         _setup_full(env, config=_full_config(changelog_url=real_urls[0], install_url=real_urls[1], notify=notify))
         revisions_before = tuple(feishu.read_doc(url)[0] for url in real_urls)  # 运行前文档版本号
@@ -439,7 +445,340 @@ def case_t7(check) -> None:
               f"前={revisions_before} 后={revisions_after}")
 
 
-# ===========四、报告与入口==========
+# ===========四、多包用例辅助===========
+# PACKAGES_CTX：多包上下文（fnb 与 xgimi 升版、mfg/launch 未升——覆盖新旧名相同分支）
+PACKAGES_CTX = [
+    {"name": "fnb-inventory-analyst", "version": "1.3.1", "old_version": "1.3.0",
+     "new_zip": "fnb-inventory-analyst-1.3.1.zip", "old_zip": "fnb-inventory-analyst-1.3.0.zip"},
+    {"name": "mfg-transfer-planner", "version": "1.3.0", "old_version": "1.3.0",
+     "new_zip": "mfg-transfer-planner-1.3.0.zip", "old_zip": "mfg-transfer-planner-1.3.0.zip"},
+    {"name": "launch-poc-advisor", "version": "1.3.0", "old_version": "1.3.0",
+     "new_zip": "launch-poc-advisor-1.3.0.zip", "old_zip": "launch-poc-advisor-1.3.0.zip"},
+    {"name": "xgimi-supply-demand-balancer", "version": "1.1.1", "old_version": "1.1.0",
+     "new_zip": "xgimi-supply-demand-balancer-1.1.1.zip", "old_zip": "xgimi-supply-demand-balancer-1.1.0.zip"},
+]
+# COMPOSITE_NEW / COMPOSITE_OLD：与 PACKAGES_CTX 对应的新旧组合版本文本
+COMPOSITE_NEW = "v1.3.1（fnb）＋ v1.3.0（mfg / launch）＋ v1.1.1（xgimi）"
+COMPOSITE_OLD = "v1.3.0（fnb / mfg / launch）＋ v1.1.0（xgimi）"
+
+
+def _multi_config() -> dict:
+    """构造多包（hub 形态）合法发布配置：install 无单包专属键、packages 四包。"""
+    return {
+        "remotes": ["up", "mirror"], "label": "aquilair-business-hub",
+        "changelog_doc_url": "https://fake.example/docx/ChangelogFake",
+        "install_doc_url": "https://fake.example/docx/InstallFake",
+        "record": {"group_heading": "业务应用包记录：", "title_prefix": "业务应用包"},
+        "overview": {"table_header": "插件包", "title_prefix": "一、当前版本总览（",
+                     "row_label": "业务应用 · 四独立专家包",
+                     "columns": {"version": 1, "date": 2, "summary": 4}},
+        "install": {"table_header": "安装包", "manifest_row_marker": "fnb-inventory-analyst",
+                    "columns": {"package": 0, "version": 1, "content": 2},
+                    "profile_lead": "业务应用",
+                    "profile_body": "（四独立专家包）：一域一独立专家",
+                    "note_heading_prefix": "更新说明（", "note_prefix": "①业务应用",
+                    "note_template": "<p>①业务应用——{notes}（见 3.1）</p>",
+                    "current_state_prefix": "现行形态（",
+                    "packages": [
+                        {"manifest": "workbuddy/experts-src/fnb-inventory-analyst/plugin.json",
+                         "package_name_template": "fnb-inventory-analyst-{version_number}.zip"},
+                        {"manifest": "workbuddy/experts-src/mfg-transfer-planner/plugin.json",
+                         "package_name_template": "mfg-transfer-planner-{version_number}.zip"},
+                        {"manifest": "workbuddy/experts-src/launch-poc-advisor/plugin.json",
+                         "package_name_template": "launch-poc-advisor-{version_number}.zip"},
+                        {"manifest": "workbuddy/experts-src/xgimi-supply-demand-balancer/plugin.json",
+                         "package_name_template": "xgimi-supply-demand-balancer-{version_number}.zip"},
+                    ]},
+        "artifacts": [{"type": "source_snapshot"},
+                      {"type": "command", "command": ["{python}", PACK_SCRIPT_MULTI, "--out", "{out_dir}"],
+                       "manifest": "workbuddy/experts-src/fnb-inventory-analyst/plugin.json"},
+                      {"type": "diffstat"}],
+        "notify": {"target_type": "user", "target_id": "ou_test_placeholder", "identity": "user",
+                   "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n{changelog_doc_url}"},
+    }
+
+
+def _pack_script_multi(omit: str = "") -> str:
+    """生成多包假打包脚本源码（按各包清单 version 产 zip；omit 指名不产该包）。
+
+    Args:
+        omit: 不产出该包名（造「缺一」场景）；空串产全部四包。
+    Returns:
+        脚本源码文本。
+    """
+    return ('"""测试用假多包打包脚本：按各包清单 version 产出安装包 zip。"""\n'
+            'import argparse, json, sys\nfrom pathlib import Path\n\n\n'
+            'def main() -> int:\n'
+            '    parser = argparse.ArgumentParser(); parser.add_argument("--out", required=True)\n'
+            '    args = parser.parse_args()\n'
+            '    src = Path(__file__).resolve().parents[1] / "workbuddy" / "experts-src"\n'
+            '    for pkg_dir in sorted(src.iterdir()):\n'
+            '        if not pkg_dir.is_dir():\n'
+            '            continue\n'
+            '        manifest = json.loads((pkg_dir / "plugin.json").read_text(encoding="utf-8"))\n'
+            f'        if manifest["name"] == {omit!r}:\n'
+            '            continue\n'
+            '        (Path(args.out) / (manifest["name"] + "-" + manifest["version"] + ".zip"))'
+            '.write_bytes(b"fake multi package")\n'
+            '    return 0\n\n\n'
+            'if __name__ == "__main__":\n    sys.exit(main())\n')
+
+
+def _install_doc(package_cell: str, version_cell: str, li_text: str,
+                 state_text: str, figure_names: list) -> tuple:
+    """构造多包步骤用例的主文档快照（raw_xml, tree），形态对齐实测正式文档。
+
+    Args:
+        package_cell: 清单表包名格文本（不含加粗行，模板自带）。
+        version_cell: 清单表版本格文本。
+        li_text: 安装步骤列表项文本。
+        state_text: 现行形态段正文（日期固定 2026-01-02，与用例 ctx 的 01-03 区分）。
+        figure_names: 附件卡片名列表。
+    Returns:
+        (raw_xml, 解析树)。
+    """
+    figures = "".join(f'<figure><source name="{name}"/></figure>' for name in figure_names)
+    raw = ('<p id="i0">Aquilair 插件安装包</p>'
+           '<table><thead><tr><th><p id="th1">安装包</p></th><th><p id="th2">版本</p></th>'
+           '<th><p id="th3">内容</p></th></tr></thead><tbody><tr>'
+           f'<td><p id="tp1"><b>业务应用·四独立专家包</b><br/>{package_cell}</p></td>'
+           f'<td><p id="tv1">{version_cell}</p></td>'
+           f'<td><p id="tc1">一域一独立专家</p></td>'
+           '</tr></tbody></table>'
+           f'<ol><li id="tl1">{li_text}</li></ol>'
+           f'<p id="ts1"><b>现行形态（2026-01-02）</b>：{state_text}</p>'
+           f'{figures}')
+    return raw, ET.fromstring("<root>" + raw + "</root>")
+
+
+def _multi_ctx(dry_run: bool, install_snap: tuple, packages: list | None = PACKAGES_CTX) -> dict:
+    """构造多包步骤用例的同步上下文（dry_run 只做本地判断，不调飞书）。
+
+    Args:
+        dry_run: 是否只读预览。
+        install_snap: 主文档快照三元组 (revision, raw_xml, tree)。
+        packages: 多包上下文列表；None 模拟单包（本文件多包用例不用）。
+    Returns:
+        同步上下文字典。
+    """
+    return {
+        "dry_run": dry_run, "workdir": Path(tempfile.gettempdir()), "config": _multi_config(),
+        "changelog_url": "https://fake.example/docx/ChangelogFake",
+        "install_url": "https://fake.example/docx/InstallFake",
+        "changelog": (1, "<p id=\"x0\">占位</p>", ET.fromstring("<root><p id=\"x0\">占位</p></root>")),
+        "install": install_snap,
+        "label": "aquilair-business-hub", "version": "v0.6.1", "version_number": "0.6.1",
+        "prev_tag": "v0.6.0", "date": "2026-01-03",
+        "notes_md": "- 多包发版要点", "notes_plain": "多包发版要点",
+        "artifacts": [], "package_file": None, "old_package": None, "new_package": None,
+        "packages": packages,
+        "package_files": {p["name"]: Path(tempfile.gettempdir()) / p["new_zip"] for p in (packages or [])},
+        "composite_version": COMPOSITE_NEW, "old_composite_version": COMPOSITE_OLD,
+    }
+
+
+def _b1_cells(tree, install_cfg: dict) -> list:
+    """按 install 配置取清单表本体行的格列表（多包用例公共定位）。"""
+    return feishu.table_row_cells(tree, install_cfg["table_header"], install_cfg["manifest_row_marker"])
+
+
+def _setup_multi_tags(env: Env, omit: str = "") -> None:
+    """搭多包夹具仓：配置 + 假多包打包脚本 + 四包清单 + 双版本节，全部推两远程。
+
+    Args:
+        env: 三仓环境。omit: 传给假打包脚本的不产出包名（缺一场景）。
+    """
+    _write_full_config(env, _multi_config())
+    _commit_file(env.repo, PACK_SCRIPT_MULTI, _pack_script_multi(omit), "chore: 多包打包脚本")
+    for pkg, ver in (("fnb-inventory-analyst", "1.3.1"), ("mfg-transfer-planner", "1.3.0"),
+                     ("launch-poc-advisor", "1.3.0"), ("xgimi-supply-demand-balancer", "1.1.1")):
+        _commit_file(env.repo, f"workbuddy/experts-src/{pkg}/plugin.json",
+                     json.dumps({"name": pkg, "version": ver}, ensure_ascii=False), "chore: 包清单")
+    changelog = "## v0.6.0（2026-01-01）｜发版 tag `v0.6.0`\n- 基线版本\n"
+    _commit_file(env.repo, "CHANGELOG.md", changelog, "chore(release): v0.6.0")
+    _git(env.repo, "tag", "v0.6.0")
+    changelog = f"## v0.6.1（2026-01-02）｜发版 tag `v0.6.1`\n- 多包发版\n\n{changelog}"
+    _commit_file(env.repo, "CHANGELOG.md", changelog, "chore(release): v0.6.1")
+    _git(env.repo, "tag", "v0.6.1")
+    _git(env.repo, "push", "up", "master", "v0.6.0", "v0.6.1")
+    _git(env.repo, "push", "mirror", "master", "v0.6.0", "v0.6.1")
+
+
+# ===========五、T8~T11 多包用例==========
+def case_t8(check) -> None:
+    """T8 组合版本解析：分组、顺序（首次出现序）、全角＋、短名与版本形态断言。"""
+    versions = {"fnb-inventory-analyst": "1.3.1", "mfg-transfer-planner": "1.3.0",
+                "launch-poc-advisor": "1.3.0", "xgimi-supply-demand-balancer": "1.1.1"}
+    order = list(versions)  # 包名顺序（fnb / mfg / launch / xgimi）
+    actual = composite_version(versions, order)
+    check("分组按版本聚合、组内「 / 」、组间全角＋", actual == COMPOSITE_NEW, actual)
+    check("短名取包名第一个连字符前的段", "（fnb）" in actual and "（xgimi）" in actual, actual)
+    actual2 = composite_version({"pkg-a": "2.0.0", "pkg-b": "1.0.0", "pkg-c": "2.0.0"},
+                                ["pkg-a", "pkg-b", "pkg-c"])
+    check("组序保持版本首次出现序", actual2 == "v2.0.0（pkg / pkg）＋ v1.0.0（pkg）", actual2)
+    _expect_error(check, "版本带 v 前缀非法", "数字.数字.数字",
+                  lambda: composite_version({"a": "v1.2.3"}, ["a"]))
+    _expect_error(check, "版本为空非法", "数字.数字.数字",
+                  lambda: composite_version({"a": ""}, ["a"]))
+    _expect_error(check, "order 包缺版本", "数字.数字.数字",
+                  lambda: composite_version({"a": "1.0.0"}, ["a", "b"]))
+
+
+def case_t9(check) -> None:
+    """T9 多包配置校验：合法多包通过；互斥 / 缺 manifest / 模板缺占位符 / 空数组报错。"""
+    with temp_env("pub-t9-") as env:
+        base = _multi_config()  # 多包合法配置（逐例深拷贝后变异）
+        config_path = env.base / "cfg.json"  # 变异配置的存放路径
+        config_path.write_text(json.dumps(base, ensure_ascii=False), encoding="utf-8")
+        loaded = load_release_config(env.repo, config_path=config_path)
+        check("多包合法配置通过且返回整字典",
+              isinstance(loaded, dict) and loaded["label"] == "aquilair-business-hub",
+              str(loaded)[:80] if loaded else "None")
+        check("note_template 无 {version} 合法（hub 线更新说明不带版本号）",
+              "{version}" not in base["install"]["note_template"] and "{notes}" in base["install"]["note_template"], "")
+        import copy  # 深拷贝构造变异用例
+        cases = []  # (用例名, 变异后配置, 消息必须含的关键字)
+        for extra in ("package_name_template", "install_step_prefix"):
+            mutated = copy.deepcopy(base)
+            mutated["install"][extra] = "解压 fnb-inventory-analyst-"
+            cases.append((f"packages 与 {extra} 互斥", mutated, extra))
+        mutated = copy.deepcopy(base)
+        del mutated["install"]["packages"][0]["manifest"]
+        cases.append(("packages 项缺 manifest", mutated, "manifest"))
+        mutated = copy.deepcopy(base)
+        del mutated["install"]["packages"][1]["package_name_template"]
+        cases.append(("packages 项缺模板", mutated, "package_name_template"))
+        mutated = copy.deepcopy(base)
+        mutated["install"]["packages"][0]["package_name_template"] = "fnb-inventory-analyst.zip"
+        cases.append(("packages 项模板缺占位符", mutated, "{version_number}"))
+        mutated = copy.deepcopy(base)
+        mutated["install"]["packages"] = []
+        cases.append(("packages 空数组", mutated, "非空对象数组"))
+        mutated = copy.deepcopy(base)
+        mutated["install"]["packages"].append({"manifest": "x/plugin.json"})
+        cases.append(("packages 项未知键外缺模板", mutated, "package_name_template"))
+        mutated = copy.deepcopy(base)
+        del mutated["install"]["packages"]  # 多包 base 本无单包键：删 packages 后即「单包模式缺两键」
+        cases.append(("缺 packages 且缺单包键", mutated, "install_step_prefix"))
+        for name, config_dict, keyword in cases:
+            config_path.write_text(json.dumps(config_dict, ensure_ascii=False), encoding="utf-8")
+            try:
+                result = load_release_config(env.repo, config_path=config_path)
+                check(f"{name}报错", False, f"未抛异常，返回 {str(result)[:60]}")
+            except ReleaseConfigError as exc:
+                check(f"{name}报错", keyword in str(exc), str(exc)[:160])
+
+
+def case_t10(check) -> None:
+    """T10 多包步骤判断（dry-run 本地，不调飞书）：B1 包名格/版本格三态、B4、B5、B6、A3。"""
+    import io
+    import contextlib
+    dirs = " / ".join(p["name"] for p in PACKAGES_CTX)  # 包目录名列表（文档现状形态）
+    old_zips = " / ".join(p["old_zip"] for p in PACKAGES_CTX)  # 全部旧 zip 名
+    new_zips = " / ".join(p["new_zip"] for p in PACKAGES_CTX)  # 全部新 zip 名
+    install_cfg = _multi_config()["install"]  # install 配置（定位参数）
+    #   a. B1 包名格三态
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    check("B1 包名格全静态→跳过", _b1_package_cell_multi(ctx, cells, install_cfg) == "已做过将跳过", "")
+    raw, tree = _install_doc(old_zips, COMPOSITE_OLD, dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    check("B1 包名格全旧名→将写入", _b1_package_cell_multi(ctx, cells, install_cfg) == "将写入", "")
+    raw, tree = _install_doc(PACKAGES_CTX[0]["old_zip"], COMPOSITE_OLD, dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    _expect_error(check, "B1 包名格部分缺失", "文档与仓库不一致",
+                  lambda: _b1_package_cell_multi(ctx, cells, install_cfg))
+    #   b. B1 版本格三态
+    raw, tree = _install_doc(dirs, COMPOSITE_NEW, dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    check("B1 版本格等于新组合→跳过", _b1_version_cell_multi(ctx, cells, install_cfg) == "已做过将跳过", "")
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    check("B1 版本格等于旧组合→将写入", _b1_version_cell_multi(ctx, cells, install_cfg) == "将写入", "")
+    raw, tree = _install_doc(dirs, "v9.9.9（wtf）", dirs, "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    cells = _b1_cells(tree, install_cfg)
+    _expect_error(check, "B1 版本格其他文本报错", "文档与仓库不一致",
+                  lambda: _b1_version_cell_multi(ctx, cells, install_cfg))
+    #   c. B4 安装步骤：静态跳过与部分缺失（hub 步骤无版本号，预期静态跳过）
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, f"取独立专家包目录：{dirs}", "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    check("B4 列表项静态→跳过", step_b4(ctx) == "已做过将跳过", "")
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, f"解压 {PACKAGES_CTX[0]['old_zip']}", "", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    _expect_error(check, "B4 列表项部分缺失", "文档与仓库不一致", lambda: step_b4(ctx))
+    #   d. B5 现行形态段：逐包替换、已最新跳过、缺包报错
+    old_names = " / ".join(f"{p['name']}-{p['old_version']}" for p in PACKAGES_CTX)
+    new_names = " / ".join(f"{p['name']}-{p['version']}" for p in PACKAGES_CTX)
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs,
+                             f"四独立专家包（{old_names}，解压后按 3.1 安装）", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    check("B5 全旧名旧日期→将写入", step_b5(ctx) == "将写入", "")
+    raw, tree = _install_doc(dirs, COMPOSITE_NEW, dirs,
+                             f"四独立专家包（{new_names}，解压后按 3.1 安装）", [])
+    raw = raw.replace("现行形态（2026-01-02）", "现行形态（2026-01-03）")
+    tree = ET.fromstring("<root>" + raw + "</root>")
+    ctx = _multi_ctx(True, (1, raw, tree))
+    check("B5 全新名新日期→跳过", step_b5(ctx) == "已做过将跳过", "")
+    partial = " / ".join(f"{p['name']}-{p['old_version']}" for p in PACKAGES_CTX[:3])  # 缺 xgimi
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, f"四独立专家包（{partial}）", [])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    _expect_error(check, "B5 缺包报错", "文档与仓库不一致", lambda: step_b5(ctx))
+    #   e. B6 附件区：逐包锚点与幂等
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, "", [p["new_zip"] for p in PACKAGES_CTX])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    check("B6 全部新卡已存在→跳过", step_b6(ctx) == "已做过将跳过", "")
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, "", [p["old_zip"] for p in PACKAGES_CTX])
+    ctx = _multi_ctx(True, (1, raw, tree))
+    check("B6 全旧卡无新卡→将写入", step_b6(ctx) == "将写入", "")
+    raw, tree = _install_doc(dirs, COMPOSITE_OLD, dirs, "",
+                             [p["old_zip"] for p in PACKAGES_CTX[:3]])  # 缺 xgimi 旧卡
+    ctx = _multi_ctx(True, (1, raw, tree))
+    _expect_error(check, "B6 旧卡缺失报错", "附件卡片", lambda: step_b6(ctx))
+    #   f. A3 总览表：多包版本格写组合版本（捕获 dry-run 的替换对照输出断言）
+    changelog_raw = ('<h1 id="ch1">一、当前版本总览（2026-01-02）</h1>'
+                     '<table><thead><tr><th><p id="ch2">插件包</p></th><th><p id="ch3">当前版本</p></th>'
+                     '<th><p id="ch4">发布日</p></th><th><p id="ch5">形态</p></th>'
+                     '<th><p id="ch6">内容摘要</p></th></tr></thead>'
+                     '<tbody><tr><td><p id="cb0"><b>业务应用 · 四独立专家包</b></p></td>'
+                     f'<td><p id="cb1">{COMPOSITE_OLD}</p></td>'
+                     '<td><p id="cb2">2026-01-02</p></td>'
+                     '<td><p id="cb3">一域一独立专家</p></td>'
+                     '<td><p id="cb4">旧摘要</p></td></tr></tbody></table>')
+    ctx = _multi_ctx(True, (1, "<p/>", ET.fromstring("<root><p id='y0'>占位</p></root>")))
+    ctx["changelog"] = (1, changelog_raw, ET.fromstring("<root>" + changelog_raw + "</root>"))
+    buffer = io.StringIO()  # 捕获 dry-run 打印的替换对照
+    with contextlib.redirect_stdout(buffer):
+        status = step_a3(ctx)
+    check("A3 多包三格有变化→将写入", status == "将写入", status)
+    check("A3 版本格写组合版本", COMPOSITE_NEW in buffer.getvalue(), buffer.getvalue()[-220:])
+
+
+def case_t11(check) -> None:
+    """T11 步骤 7 多包（子进程，不碰飞书）：缺一 zip 报错退出 1；四包齐时定位与组合版本日志正确。"""
+    with temp_env("pub-t11a-") as env:  # 缺一：打包脚本不产 xgimi
+        _setup_multi_tags(env, omit="xgimi-supply-demand-balancer")
+        code, out = _run_tool(env.repo, PUBLISH, "--version", "v0.6.1", "--dry-run")
+        check("缺一退出码为 1", code == 1, f"退出码={code}\n{out[-300:]}")
+        check("报错指名缺失包 zip", "xgimi-supply-demand-balancer-1.1.1.zip" in out, out[-400:])
+        check("报错步骤为定位安装包", "定位安装包" in out, "")
+    with temp_env("pub-t11b-") as env:  # 四包齐：定位成功、组合版本正确（随后因假文档地址失败属预期）
+        _setup_multi_tags(env)
+        code, out = _run_tool(env.repo, PUBLISH, "--version", "v0.6.1", "--dry-run")
+        check("四包齐时定位安装包日志出现", "====定位安装包====" in out, out[-400:])
+        check("日志含全部四个新 zip 名", all(p["new_zip"] in out for p in PACKAGES_CTX), "")
+        check("日志含正确组合版本", COMPOSITE_NEW in out, "")
+        check("假文档地址使飞书读取失败（证明已越过定位步骤）",
+              code == 1 and "飞书发布失败" in out and "定位安装包" not in out.split("====定位安装包====", 1)[1].split("====")[0],
+              f"退出码={code}")
+
+
+# ===========六、报告与入口==========
 def main() -> int:
     """依次执行全部用例并输出中文报告。
 
@@ -450,7 +789,9 @@ def main() -> int:
     cases = [("T1 版本节解析", case_t1), ("T2 notes_plain 转换", case_t2),
              ("T3 工件产出与校验", case_t3), ("T4 配置校验", case_t4), ("T5 幂等键", case_t5),
              ("T6 release_record --dry-run 不触发发布", case_t6),
-             ("T7 release_publish --dry-run 只读预览", case_t7)]
+             ("T7 release_publish --dry-run 只读预览", case_t7),
+             ("T8 组合版本解析", case_t8), ("T9 多包配置校验", case_t9),
+             ("T10 多包步骤判断", case_t10), ("T11 步骤7多包定位", case_t11)]
     failed = False
     for label, case_fn in cases:
         print(f"\n[{label}]")

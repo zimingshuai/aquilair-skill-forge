@@ -8,6 +8,11 @@
   ② 完整形态——在 remotes 之外再配 label、两篇飞书文档地址、record/overview/install/
     artifacts/notify 全量对象，启用远程一致性 + 发版后自动同步飞书；所有键必填、
     不设默认值，出现未知键（顶层或对象内部）一律报错并指出键名与路径。
+install 段支持两种安装包模式（互斥）：
+  · 单包模式（默认）——package_name_template 与 install_step_prefix 必填；
+  · 多包模式——配置可选键 packages（非空对象数组，每项只有 manifest 与
+    package_name_template 两键，指向各安装包的清单与命名模板）；此时上述两个
+    单包专属键必须缺席（否则报错指名），其余 install 键两模式同样必填。
 
 主要 Input：目标仓库根目录路径（repo）、可选的配置文件路径（config_path，默认仓库根下 RELEASE_CONFIG_FILENAME）。
 主要 Output：整个配置字典（保持配置顺序）或 None（未启用）；
@@ -32,9 +37,15 @@ OBJECT_KEYS = {
     "install": {"table_header", "manifest_row_marker", "package_name_template",
                 "columns", "profile_lead", "profile_body", "note_heading_prefix",
                 "note_prefix", "note_template", "install_step_prefix",
-                "current_state_prefix"},
+                "current_state_prefix", "packages"},
     "notify": {"target_type", "target_id", "identity", "message_template"},
 }
+# INSTALL_OPTIONAL_KEYS：install 段的可选键（其余键按模式必填，见 _check_full_form）
+INSTALL_OPTIONAL_KEYS = {"packages"}
+# INSTALL_MULTI_FORBIDDEN：多包模式（配置 packages）下禁止出现的单包专属键
+INSTALL_MULTI_FORBIDDEN = ("package_name_template", "install_step_prefix")
+# PACKAGE_ITEM_KEYS：多包清单 packages 每项的合法键全集（两键齐全、无未知键）
+PACKAGE_ITEM_KEYS = {"manifest", "package_name_template"}
 # COLUMN_KEYS：overview 与 install 各自 columns 的合法键全集（三键齐全、非负整数、互不相同）
 COLUMN_KEYS = {
     "overview": {"version", "date", "summary"},
@@ -108,13 +119,16 @@ def _nonempty_str(value, where: str, path: Path) -> str:
     return value
 
 
-def _check_object(raw: dict, obj_key: str, path: Path) -> dict:
+def _check_object(raw: dict, obj_key: str, path: Path,
+                  optional: frozenset = frozenset()) -> dict:
     """校验一个配置对象：必须为对象、必填键齐全、无未知键。
 
     Args:
         raw: 配置对象原始字典。
         obj_key: 对象名（record / overview / install / notify）。
         path: 配置文件路径（报错消息前缀）。
+        optional: 允许缺席的键集合（install.packages 之类的可选键；
+            仍受未知键白名单约束，缺席时不参与必填检查）。
     Returns:
         校验通过的对象字典。
     Raises:
@@ -123,7 +137,7 @@ def _check_object(raw: dict, obj_key: str, path: Path) -> dict:
     where = obj_key  # 报错用的路径段（对象名）
     if not isinstance(raw, dict):
         raise ReleaseConfigError(f"{path} 的 {where} 必须是 JSON 对象（实为 {type(raw).__name__}）")
-    missing = sorted(OBJECT_KEYS[obj_key] - set(raw))
+    missing = sorted(OBJECT_KEYS[obj_key] - optional - set(raw))
     if missing:
         raise ReleaseConfigError(f"{path} 的 {where} 缺少必填键：{'、'.join(missing)}")
     unknown = sorted(set(raw) - OBJECT_KEYS[obj_key])
@@ -161,6 +175,42 @@ def _check_columns(columns, obj_key: str, path: Path) -> dict:
         raise ReleaseConfigError(
             f"{path} 的 {obj_key}.columns 列号重复：{dict(sorted(columns.items()))}")
     return columns
+
+
+def _check_packages(packages, path: Path) -> list:
+    """校验 install.packages 多包清单：非空对象数组、每项两键齐全且模板含版本占位符。
+
+    Args:
+        packages: packages 配置原始值。
+        path: 配置文件路径（报错消息前缀）。
+    Returns:
+        校验通过的多包清单列表（原样）。
+    Raises:
+        ReleaseConfigError: 不是非空数组、项不是对象、缺 manifest/package_name_template、
+            含未知键、值为非法字符串或模板缺 {version_number} 时抛出。
+    """
+    if not isinstance(packages, list) or not packages:
+        raise ReleaseConfigError(
+            f"{path} 的 install.packages 必须是非空对象数组（实为 {type(packages).__name__}）")
+    for index, item in enumerate(packages):
+        where = f"install.packages[{index}]"  # 报错用的路径段（含数组下标）
+        if not isinstance(item, dict):
+            raise ReleaseConfigError(f"{path} 的 {where} 必须是 JSON 对象（实为 {type(item).__name__}）")
+        missing = sorted(PACKAGE_ITEM_KEYS - set(item))
+        if missing:
+            raise ReleaseConfigError(f"{path} 的 {where} 缺少必填键：{'、'.join(missing)}")
+        unknown = sorted(set(item) - PACKAGE_ITEM_KEYS)
+        if unknown:
+            raise ReleaseConfigError(
+                f"{path} 的 {where} 存在不属于多包清单的键：{'、'.join(unknown)}"
+                f"（允许的键: {'、'.join(sorted(PACKAGE_ITEM_KEYS))}）")
+        _nonempty_str(item["manifest"], f"{where}.manifest", path)
+        template = _nonempty_str(item["package_name_template"],
+                                 f"{where}.package_name_template", path)
+        if "{version_number}" not in template:
+            raise ReleaseConfigError(
+                f"{path} 的 {where}.package_name_template 必须含 {{version_number}}")
+    return packages
 
 
 def _check_artifacts(artifacts, path: Path) -> list:
@@ -271,7 +321,11 @@ def _check_full_form(raw: dict, path: Path) -> None:
         if not url.startswith("https://"):
             raise ReleaseConfigError(f"{path} 的 {url_key} 必须以 https:// 开头（实为 {url!r}）")
     for obj_key in OBJECT_KEYS:  # record / overview / install / notify 四对象结构校验
-        _check_object(raw[obj_key], obj_key, path)
+        #   install 的模式专属键（可选 packages + 单包专属两键）不参与通用必填检查，
+        #   由下方按模式的分支显式校验（多包禁止 / 单包必填）
+        optional = INSTALL_OPTIONAL_KEYS | set(INSTALL_MULTI_FORBIDDEN) \
+            if obj_key == "install" else frozenset()
+        _check_object(raw[obj_key], obj_key, path, optional=optional)
     record = raw["record"]
     _nonempty_str(record["group_heading"], "record.group_heading", path)
     _nonempty_str(record["title_prefix"], "record.title_prefix", path)
@@ -281,19 +335,34 @@ def _check_full_form(raw: dict, path: Path) -> None:
     _nonempty_str(overview["row_label"], "overview.row_label", path)
     _check_columns(overview["columns"], "overview", path)
     install = raw["install"]
-    for str_key in ("table_header", "manifest_row_marker", "package_name_template",
-                    "profile_lead", "profile_body", "note_heading_prefix", "note_prefix",
-                    "note_template", "install_step_prefix", "current_state_prefix"):
+    #   两模式共有的必填字符串键（note_* 含 note_heading_prefix / note_prefix / note_template）
+    for str_key in ("table_header", "manifest_row_marker", "profile_lead", "profile_body",
+                    "note_heading_prefix", "note_prefix", "note_template",
+                    "current_state_prefix"):
         _nonempty_str(install[str_key], f"install.{str_key}", path)
+    if "packages" in install:
+        #   多包模式：单包专属键禁止出现，包清单逐项校验
+        forbidden = sorted(set(INSTALL_MULTI_FORBIDDEN) & set(install))
+        if forbidden:
+            raise ReleaseConfigError(
+                f"{path} 的 install 配置了 packages（多包模式），"
+                f"单包专属键不得再出现：{'、'.join(forbidden)}")
+        _check_packages(install["packages"], path)
+    else:
+        #   单包模式：包名模板与安装步骤前缀必填，模板须含版本占位符
+        missing_solo = sorted(set(INSTALL_MULTI_FORBIDDEN) - set(install))
+        if missing_solo:
+            raise ReleaseConfigError(f"{path} 的 install 缺少必填键：{'、'.join(missing_solo)}")
+        for str_key in ("package_name_template", "install_step_prefix"):
+            _nonempty_str(install[str_key], f"install.{str_key}", path)
+        if "{version_number}" not in install["package_name_template"]:
+            raise ReleaseConfigError(f"{path} 的 install.package_name_template 必须含 {{version_number}}")
     _check_columns(install["columns"], "install", path)
-    #   package_name_template 必须含 {version_number}（安装包文件名用去 v 版本号）
-    if "{version_number}" not in install["package_name_template"]:
-        raise ReleaseConfigError(f"{path} 的 install.package_name_template 必须含 {{version_number}}")
-    #   note_template 必须含 {version} 与 {notes}，且除这两个占位符外不得有其他花括号
+    #   note_template 必须含 {notes}；{version} 可选（部分仓的更新说明段不带版本号）；
+    #   除这两个占位符外不得有其他花括号
     note_template = install["note_template"]
-    for placeholder in ("{version}", "{notes}"):
-        if placeholder not in note_template:
-            raise ReleaseConfigError(f"{path} 的 install.note_template 必须含 {placeholder}")
+    if "{notes}" not in note_template:
+        raise ReleaseConfigError(f"{path} 的 install.note_template 必须含 {{notes}}")
     rest = note_template.replace("{version}", "").replace("{notes}", "")
     if "{" in rest or "}" in rest:
         raise ReleaseConfigError(

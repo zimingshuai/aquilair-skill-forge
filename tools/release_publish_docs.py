@@ -7,9 +7,14 @@
 预期不符一律报错；dry_run 模式只做判断与打印（仅调用读接口），不产生任何写入。
 文档结构查询与唯一性断言走 release_publish_feishu 的结构原语（抛 FeishuPublishError），
 sync_all 在步骤边界统一转译为带步骤名的 ReleasePublishError。
+安装包分两种模式：单包模式（无 install.packages）行为不变；多包模式（ctx 带
+packages）下 A3 版本格写组合版本、B1 版本格按新旧组合三态、B1 包名格与 B4 按
+「逐包旧 zip 名→新 zip 名」三态（全静态跳过 / 逐包替换 / 部分缺失报错）、
+B5 逐包替换、B6 逐包锚点插入。
 
 主要 Input：同步上下文字典 ctx（配置、两篇文档地址与当前快照、版本信息、notes、
-工件路径、新旧包名、workdir、dry_run 标志，由 release_publish.py 组装）。
+工件路径、新旧包名、workdir、dry_run 标志；多包模式另有 packages 列表与新旧组合
+版本，由 release_publish.py 组装）。
 主要 Output：各步骤状态字符串；正式模式直接写入两篇文档并发送通知。
 """
 
@@ -17,9 +22,14 @@ import re
 from xml.sax.saxutils import escape
 
 import release_publish_feishu as feishu
+# 公共工具与多包分支实现集中在 release_publish_docs_multi（本模块与其单向依赖，
+# 无循环导入；ReleasePublishError 等符号经本模块 re-export 保持既有导入路径不变）
+from release_publish_docs_multi import (DATE_PATTERN, ReleasePublishError,
+                                        _b1_package_cell_multi, _b1_version_cell_multi,
+                                        _b4_install_step_multi, _b5_current_state_multi,
+                                        _b6_attachments_multi, _plan_or_run,
+                                        _replace_block_confirmed, _status)
 
-# DATE_PATTERN：日期正则（YYYY-MM-DD），A4/B3/B5 的日期形态校验共用
-DATE_PATTERN = r"\d{4}-\d{2}-\d{2}"
 # IDEMPOTENCY_KEY_MAX_LEN：飞书幂等键长度上限（运行时真值校验；配置阶段另有保守预估）
 IDEMPOTENCY_KEY_MAX_LEN = 50
 # SECTION_STOP_TAGS / ENTRY_STOP_TAGS：明细区与条目的范围切割边界标签
@@ -27,21 +37,7 @@ SECTION_STOP_TAGS = {"h1", "h2", "hr"}
 ENTRY_STOP_TAGS = {"h1", "h2", "h3", "hr"}
 
 
-# ===========一、异常与公共工具==========
-class ReleasePublishError(Exception):
-    """发版同步失败——携带步骤名，主流程按「步骤=…；原因=…」原样打印。
-
-    Input:
-        step: 步骤名（如 A1 新条目）。
-        reason: 中文失败原因。
-    """
-
-    def __init__(self, step: str, reason: str):
-        super().__init__(f"步骤={step}；原因={reason}")
-        self.step = step  # 步骤名（失败日志定位用）
-        self.reason = reason  # 失败原因（中文）
-
-
+# ===========一、通知幂等键==========
 def build_idempotency_key(label: str, version: str) -> str:
     """生成通知幂等键：{label}-{version}。
 
@@ -52,52 +48,6 @@ def build_idempotency_key(label: str, version: str) -> str:
         幂等键字符串。
     """
     return f"{label}-{version}"
-
-
-def _status(ctx: dict, will_write: bool, skip_detail: str = "") -> str:
-    """按 dry_run 与判断结果打印一行状态并返回状态字。
-
-    Args:
-        ctx: 同步上下文（取 dry_run 与当前步骤名）。
-        will_write: True 需写入；False 已做过跳过。skip_detail: 跳过原因。
-    Returns:
-        状态字符串（dry_run: 将写入/已做过将跳过；正式: 完成/已做过，跳过）。
-    """
-    status = ("将写入" if ctx["dry_run"] else "完成") if will_write else \
-             ("已做过将跳过" if ctx["dry_run"] else "已做过，跳过")
-    print(f"[{ctx['_step']}] {status}" + (f"（{skip_detail}）" if skip_detail else ""))
-    return status
-
-
-def _plan_or_run(ctx: dict, before: str, after: str, execute) -> str:
-    """打印替换对照并分流：dry-run 只打印判断，正式执行写入。
-
-    Args:
-        ctx: 同步上下文（ctx["_step"] 为步骤名）。before/after: 替换前后对照文本。
-        execute: 正式模式的写入动作（无参可调用）。
-    Returns:
-        状态字符串。
-    """
-    print(f"[{ctx['_step']}] 替换前: {before} ／ 替换后: {after}")
-    if not ctx["dry_run"]:
-        execute()
-    return _status(ctx, True)
-
-
-def _replace_block_confirmed(ctx: dict, block_id: str, new_xml: str, ok_now) -> None:
-    """整块替换并重读确认：谓词 ok_now(新快照) 为假即报错。
-
-    Args:
-        ctx: 同步上下文。block_id: 被替换块 id。new_xml: 替换后 XML（不含 id）。
-        ok_now: 确认谓词 (snapshot) -> bool。
-    Raises:
-        ReleasePublishError: 替换后谓词不成立时抛出。
-    """
-    doc_key = ctx["_doc_key"]  # 当前文档键名（changelog / install）
-    snapshot = feishu.replace_block(ctx[f"{doc_key}_url"], block_id, new_xml, ctx["workdir"])
-    ctx[doc_key] = snapshot
-    if not ok_now(snapshot):
-        raise ReleasePublishError(ctx["_step"], "写入后重读确认不符")
 
 
 # ===========二、版本记录文档同步（A1~A4）==========
@@ -185,7 +135,9 @@ def step_a2(ctx: dict) -> str:
 
 
 def step_a3(ctx: dict) -> str:
-    """A3 总览表本体行：更新当前版本、发布日与内容摘要三格（幂等：全部相同跳过）。
+    """A3 总览表本体行：更新当前版本、发布日与内容摘要三格（幂等：三格独立判断）。
+
+    多包模式版本格写组合版本（ctx["composite_version"]），单包模式写本次标签。
 
     Args:
         ctx: 同步上下文。
@@ -196,7 +148,8 @@ def step_a3(ctx: dict) -> str:
     """
     ctx["_step"], ctx["_doc_key"] = "A3 总览表", "changelog"
     overview = ctx["config"]["overview"]  # overview 配置（表头、行标识、列号）
-    new_values = {overview["columns"]["version"]: ctx["version"], overview["columns"]["date"]: ctx["date"],
+    version_text = ctx.get("composite_version") or ctx["version"]  # 多包组合版本 / 单包标签
+    new_values = {overview["columns"]["version"]: version_text, overview["columns"]["date"]: ctx["date"],
                   overview["columns"]["summary"]: ctx["notes_plain"]}
 
     def _row_cells(snapshot):
@@ -258,6 +211,8 @@ def step_a4(ctx: dict) -> str:
 def step_b1(ctx: dict) -> str:
     """B1 清单表本体行：安装包格换包名、版本格换标签、内容格换介绍（逐格幂等）。
 
+    多包模式：包名格与版本格走多包规则（见 _b1_package_cell_multi / _b1_version_cell_multi）。
+
     Args:
         ctx: 同步上下文。
     Returns:
@@ -268,8 +223,11 @@ def step_b1(ctx: dict) -> str:
     ctx["_step"], ctx["_doc_key"] = "B1 清单表", "install"
     install = ctx["config"]["install"]  # install 配置（表头、行标记、列号、专家介绍）
     cells = feishu.table_row_cells(ctx["install"][2], install["table_header"], install["manifest_row_marker"])
-    statuses = [_b1_package_cell(ctx, cells, install),
-                _b1_version_cell(ctx, cells, install),
+    multi = ctx.get("packages") is not None  # 多包模式标志
+    statuses = [_b1_package_cell(ctx, cells, install) if not multi
+                else _b1_package_cell_multi(ctx, cells, install),
+                _b1_version_cell(ctx, cells, install) if not multi
+                else _b1_version_cell_multi(ctx, cells, install),
                 _b1_content_cell(ctx, cells, install)]
     if len(set(statuses)) != 1:
         return "将写入" if ctx["dry_run"] else "完成"
@@ -411,7 +369,9 @@ def step_b3(ctx: dict) -> str:
 
 
 def step_b4(ctx: dict) -> str:
-    """B4 安装步骤：换「解压 <旧包名>」列表项里的包名（幂等：已含新包名跳过）。
+    """B4 安装步骤：换安装步骤列表项里的包名（幂等：已含新包名跳过）。
+
+    多包模式走 _b4_install_step_multi（无 install_step_prefix，按包 zip 名定位）。
 
     Args:
         ctx: 同步上下文。
@@ -422,6 +382,8 @@ def step_b4(ctx: dict) -> str:
     """
     ctx["_step"], ctx["_doc_key"] = "B4 安装步骤", "install"
     install = ctx["config"]["install"]
+    if ctx.get("packages") is not None:
+        return _b4_install_step_multi(ctx, install)
     hits = [li for li in ctx["install"][2].iter("li") if feishu.visible_text(li).strip().startswith(install["install_step_prefix"])]
     item = feishu.unique_in(hits, f"文本以「{install['install_step_prefix']}」开头的列表项")
     text = feishu.visible_text(item).strip()  # 唯一命中的安装步骤列表项文本
@@ -440,6 +402,8 @@ def step_b4(ctx: dict) -> str:
 def step_b5(ctx: dict) -> str:
     """B5 现行形态段：换包名与「现行形态（…）」日期（幂等：处理前后相同跳过）。
 
+    多包模式走 _b5_current_state_multi（逐包包名-版本号替换）。
+
     Args:
         ctx: 同步上下文。
     Returns:
@@ -448,6 +412,8 @@ def step_b5(ctx: dict) -> str:
         ReleasePublishError: 段落不唯一、包名与日期形态不符或写入后不符时抛出。
     """
     ctx["_step"], ctx["_doc_key"] = "B5 现行形态段", "install"
+    if ctx.get("packages") is not None:
+        return _b5_current_state_multi(ctx, ctx["config"]["install"])
     prefix = ctx["config"]["install"]["current_state_prefix"]  # 段前缀（含全角左括号）
     paragraph, current_xml = feishu.unique_paragraph(ctx["install"][1], ctx["install"][2], prefix)
     new_xml = current_xml
@@ -469,6 +435,8 @@ def step_b5(ctx: dict) -> str:
 def step_b6(ctx: dict) -> str:
     """B6 附件区：把新安装包卡片插到旧包卡片之后（幂等：已有同名卡片跳过）。
 
+    多包模式走 _b6_attachments_multi（逐包检查与插入）。
+
     Args:
         ctx: 同步上下文。
     Returns:
@@ -477,6 +445,8 @@ def step_b6(ctx: dict) -> str:
         ReleasePublishError: 旧卡片缺失或写入后不符时抛出。
     """
     ctx["_step"], ctx["_doc_key"] = "B6 附件区", "install"
+    if ctx.get("packages") is not None:
+        return _b6_attachments_multi(ctx)
     if feishu.figure_by_name(ctx["install"][2], ctx["new_package"]):
         return _status(ctx, False, "已有新包附件卡片")
     old_figure = feishu.figure_by_name(ctx["install"][2], ctx["old_package"])
