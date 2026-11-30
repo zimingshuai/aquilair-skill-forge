@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-11-30.5（2026-11-30 15:38）｜1 commits
+- `4c192fc` feat(reflow): 同事技能改动回流——同事端 collect_skill_changes.py（单文件纯标准库，读 installed_plugins 定位技能目录，打包 manifest+payload 发飞书，升级前收集的时序纪律）；用户端 apply_skill_changes.py（三仓按技能名定位、四态比对出报告与 diff、--adopt/--adopt-all-modified 采纳写入并给门禁建议，不碰 git）；测试真实环境全链（收集→一致报告→模拟改动→采纳→还原）26 断言
+> 要点：同事技能改动回流：collect/apply 双脚本 + 测试 + 主文档分发
+
 ## push/2026-11-30.4（2026-11-30 14:39）｜1 commits
 - `b87e00d` feat(release): 新包接入零手工——packages_source 目录发现模式（order 优先+未列字母序、两代集合判定新包/移除包）、B1 目录清单段与 B4 括号清单与 B5 包名段自动再生成（增删升统一）、B6 新包分组末卡兜底锚点、profile_template 人设自动渲染、A2 写后确认改条目作用域（修三期跨条目重名误报）、README 补两种多包形态；测试拆薄 runner+用例模块（156 断言）+ e2e 新包接入轮（59 断言，v0.9.0 五包全链）
 > 要点：新包接入零手工：目录发现模式 + 枚举段再生成 + B6 兜底锚点 + 人设模板 + A2 条目作用域修复
