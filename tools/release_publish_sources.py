@@ -203,8 +203,9 @@ def _build_command_artifact(repo: Path, snapshot_dir: Path, artifacts_dir: Path,
         item: command 类型工件配置（command 数组与 manifest 路径）。
         version: 发版标签（日志用）。
         version_number: 去前导 v 的版本号（单包模式清单 version 字段比对基准）。
-        multi_package: 多包模式（install.packages 存在）时为 True——manifest 仅作
-            存在性锚，不校验清单版本等于标签版本（包版本独立于仓标签）。
+        multi_package: 多包模式（install.packages 或 install.packages_source 存在）
+            时为 True——manifest 仅作存在性锚，不校验清单版本等于标签版本
+            （包版本独立于仓标签）。
     Returns:
         命令新增的工件文件路径列表。
     Raises:
@@ -257,7 +258,9 @@ def build_artifacts(repo: Path, snapshot_dir: Path, artifacts_dir: Path,
         ReleasePublishError: 任一工件产出失败时抛出。
     """
     version_number = version[1:] if version.startswith("v") else version  # 去 v 版本号
-    multi_package = "packages" in config["install"]  # 多包模式（包版本独立于仓标签）
+    #   多包模式（packages 显式清单或 packages_source 目录发现，两者互斥）：
+    #   manifest 仅作存在性锚，不校验清单版本等于标签版本（包版本独立于仓标签）
+    multi_package = "packages" in config["install"] or "packages_source" in config["install"]
     results = []  # 工件路径累积列表
     for item in config["artifacts"]:
         artifact_type = item["type"]  # 工件类型（配置校验已限定三种）

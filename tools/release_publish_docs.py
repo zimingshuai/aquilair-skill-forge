@@ -25,10 +25,10 @@ import release_publish_feishu as feishu
 # 公共工具与多包分支实现集中在 release_publish_docs_multi（本模块与其单向依赖，
 # 无循环导入；ReleasePublishError 等符号经本模块 re-export 保持既有导入路径不变）
 from release_publish_docs_multi import (DATE_PATTERN, ReleasePublishError,
-                                        _b1_package_cell_multi, _b1_version_cell_multi,
-                                        _b4_install_step_multi, _b5_current_state_multi,
-                                        _b6_attachments_multi, _plan_or_run,
-                                        _replace_block_confirmed, _status)
+                                        _b1_content_cell_template, _b1_package_cell_multi,
+                                        _b1_version_cell_multi, _b4_install_step_multi,
+                                        _b5_current_state_multi, _b6_attachments_multi,
+                                        _plan_or_run, _replace_block_confirmed, _status)
 
 # IDEMPOTENCY_KEY_MAX_LEN：飞书幂等键长度上限（运行时真值校验；配置阶段另有保守预估）
 IDEMPOTENCY_KEY_MAX_LEN = 50
@@ -87,14 +87,17 @@ def step_a1(ctx: dict) -> str:
 
 
 def step_a2(ctx: dict) -> str:
-    """A2 附件：把工件逐个作为附件卡片插到条目正文之后（幂等：同名附件跳过）。
+    """A2 附件：把工件逐个作为附件卡片插到条目正文之后（幂等：条目内同名附件跳过）。
+
+    写后确认与本步骤幂等判断同为条目作用域：只确认本条目 section 内该附件卡片
+    存在且字节数一致，不做全文唯一断言（多包模式未升版包 zip 名跨条目重名属固有形态）。
 
     Args:
         ctx: 同步上下文。
     Returns:
         状态字符串。
     Raises:
-        ReleasePublishError: 定位失败、锚点无 id、写入或字节数确认失败时抛出。
+        ReleasePublishError: 定位失败、锚点无 id、写入或条目内确认失败时抛出。
     """
     ctx["_step"], ctx["_doc_key"] = "A2 附件", "changelog"
     record_cfg = ctx["config"]["record"]
@@ -126,9 +129,16 @@ def step_a2(ctx: dict) -> str:
             raise ReleasePublishError(ctx["_step"], "条目内没有可作锚点的正文块（缺失或无 id）")
         snapshot = feishu.insert_attachment_card(ctx["changelog_url"], anchor.get("id"), artifact)
         ctx["changelog"] = snapshot
-        figure = feishu.find_unique_figure(snapshot[2], artifact.name)  # 写后重读确认
-        if feishu.attachment_size(figure) != artifact.stat().st_size:
-            raise ReleasePublishError("A2 附件", f"附件 {artifact.name} 上传后字节数与本地不一致")
+        #   写后重读确认（条目作用域，与幂等判断同 scope）：多包模式未升版包 zip 名跨
+        #   条目重名属固有形态，不做全文唯一断言——只确认本条目内该卡片存在且字节数一致
+        snap_blocks = feishu.top_blocks(snapshot[2])  # 写后快照顶层块（插入后重切条目范围）
+        snap_entry = feishu.section_range(snap_blocks, snap_blocks.index(
+            feishu.find_unique_prefixed(snap_blocks, marker, expect_tag="h3")), ENTRY_STOP_TAGS)
+        hits = [fig for block in snap_entry for fig in block.iter("figure")
+                if fig.find("source") is not None and fig.find("source").get("name") == artifact.name]
+        if len(hits) != 1 or feishu.attachment_size(hits[0]) != artifact.stat().st_size:
+            raise ReleasePublishError("A2 附件",
+                                      f"附件 {artifact.name} 上传后条目内确认失败（缺失、不唯一或字节数与本地不一致）")
         print(f"[A2 附件] 写入完成（{artifact.name}）")
         wrote = True
     return ("已做过将跳过" if ctx["dry_run"] else "已做过，跳过") if not wrote else "完成"
@@ -289,7 +299,7 @@ def _b1_version_cell(ctx: dict, cells: list, install: dict) -> str:
 
 
 def _b1_content_cell(ctx: dict, cells: list, install: dict) -> str:
-    """B1 内容格：重写为「<profile_lead><profile_body>」介绍段落。
+    """B1 内容格：重写为介绍段落（profile_template 渲染 或 <profile_lead><profile_body>）。
 
     Args:
         ctx: 同步上下文。cells: 本体行的格列表。install: install 配置。
@@ -299,6 +309,8 @@ def _b1_content_cell(ctx: dict, cells: list, install: dict) -> str:
         ReleasePublishError: 格内无段落或写入后不符时抛出。
     """
     ctx["_step"] = "B1 清单表·内容格"
+    if "profile_template" in install:  # 多包可选形态：模板按 {experts} 渲染整段
+        return _b1_content_cell_template(ctx, cells, install)
     cell = cells[install["columns"]["content"]]  # 内容格
     target_text = f"{install['profile_lead']}{install['profile_body']}"  # 目标介绍文本
     paragraphs = list(cell.iter("p"))

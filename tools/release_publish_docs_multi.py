@@ -5,13 +5,15 @@ _status / _plan_or_run / _replace_block_confirmed——单包与多包两套步�
 release_publish_docs 反向导入），以及 install.packages 多包模式下的主文档同步
 规则——B1 包名格与 B4 列表项按「逐包旧 zip 名→新 zip 名」三态（全静态跳过 /
 逐包替换 / 部分缺失报错）、B1 版本格按新旧组合三态、B5 逐包以「包名-版本号」
-为基准替换并更新日期、B6 逐包以该包旧版卡片为锚插入；由 release_publish_docs
-的步骤入口按 ctx["packages"] 分流调用（本模块不依赖任何 release_publish* 模块，
-无循环导入）。
+为基准替换并更新日期、B6 逐包以该包旧版卡片为锚插入（新包无旧卡且配置
+attachment_group_heading 时改用分组末卡兜底锚点）；install.packages_source
+（目录发现）形态的三处包名清单区段再生成与内容格 profile_template 渲染在
+release_publish_docs_source / 本文件（对 source 模块为函数内局部导入，无循环）。
+由 release_publish_docs 的步骤入口按 ctx["packages"] 分流调用。
 
 主要 Input：同步上下文字典 ctx（两篇文档地址与当前快照、版本信息、workdir、
-dry_run 标志；多包模式另有 packages 列表、package_files、新旧组合版本）与
-install 配置。
+dry_run 标志；多包模式另有 packages 列表（含 is_new）、package_files、新旧组合
+版本、old_names/old_versions 两代集合、experts 渲染文本）与 install 配置。
 主要 Output：各步骤状态字符串与公共异常；正式模式直接写入主文档。
 """
 
@@ -93,22 +95,57 @@ def _b1_zip_cell_states(ctx: dict, text: str) -> list:
         ctx: 同步上下文（取 packages 列表）。
         text: 待判断的可见文本。
     Returns:
-        逐包状态列表（"new" 已是新名 / "old" 含旧名待替换 / "absent" 两名都不在）。
+        逐包状态列表（"new" 已是新名 / "old" 含旧名待替换 / "absent" 两名都不在；
+        新包（is_new）无旧 zip 名，只按新名判断）。
     """
     states = []  # 逐包状态（与 ctx["packages"] 顺序一致）
     for package in ctx["packages"]:
         if package["new_zip"] in text:
             states.append("new")
-        elif package["old_zip"] in text:
+        elif package["old_zip"] and package["old_zip"] in text:
             states.append("old")
         else:
             states.append("absent")
     return states
 
 
+def _merge_statuses(ctx: dict, statuses: list) -> str:
+    """合并多子步状态：任一发生（或将发生）写入则整体按写入处理，否则全跳过。
+
+    Args:
+        ctx: 同步上下文（dry_run 决定状态字形态）。
+        statuses: 各子步返回的状态字列表。
+    Returns:
+        合并后的状态字符串。
+    """
+    wrote = any(status in ("将写入", "完成") for status in statuses)  # 有写入动作的子步
+    return _status(ctx, wrote)
+
+
 # ===========三、B1 清单表多包格===========
 def _b1_package_cell_multi(ctx: dict, cells: list, install: dict) -> str:
-    """B1 安装包格（多包）：逐包旧 zip 名→新 zip 名三态（全静态跳过 / 替换 / 部分缺失报错）。
+    """B1 安装包格（多包）：zip 名三态；packages_source 形态追加目录清单段再生成。
+
+    Args:
+        ctx: 同步上下文。cells: 本体行的格列表。install: install 配置。
+    Returns:
+        各子步合并后的状态字符串。
+    Raises:
+        ReleasePublishError: 任一子步定位失败或写入后不符时抛出。
+    """
+    statuses = [_b1_zip_states_step(ctx, cells, install)]  # 子步一：逐包 zip 名三态
+    if "packages_source" in install:
+        #   子步二：目录清单段再生成（发现形态专属）——局部导入避免与 source 模块循环
+        from release_publish_docs_source import _b1_dir_listing
+        statuses.append(_b1_dir_listing(ctx, install))
+    if len(set(statuses)) == 1:
+        return statuses[0]
+    ctx["_step"] = "B1 清单表·安装包格"  # 汇总行回归包名格步骤名
+    return _merge_statuses(ctx, statuses)
+
+
+def _b1_zip_states_step(ctx: dict, cells: list, install: dict) -> str:
+    """B1 安装包格的 zip 名三态子步（显式与发现形态共用）：全静态跳过 / 逐包替换 / 部分缺失报错。
 
     Args:
         ctx: 同步上下文。cells: 本体行的格列表。install: install 配置。
@@ -135,7 +172,7 @@ def _b1_package_cell_multi(ctx: dict, cells: list, install: dict) -> str:
         return _status(ctx, False, "已是新包名")
     new_xml = feishu.raw_block_xml(ctx["install"][1], "p", paragraph.get("id"))
     for package in ctx["packages"]:  # 逐包替换（旧名 ≠ 新名才需要动）
-        if package["old_zip"] != package["new_zip"]:
+        if package["old_zip"] and package["old_zip"] != package["new_zip"]:
             new_xml = new_xml.replace(package["old_zip"], package["new_zip"])
 
     def _row_package_text(snapshot) -> str:
@@ -183,7 +220,28 @@ def _b1_version_cell_multi(ctx: dict, cells: list, install: dict) -> str:
 
 # ===========四、B4 安装步骤多包===========
 def _b4_install_step_multi(ctx: dict, install: dict) -> str:
-    """B4 安装步骤（多包）：按包 zip 名定位列表项并套用包名格三态（与 B1 包名格同一规则）。
+    """B4 安装步骤（多包）：zip 名三态；packages_source 形态追加括号清单再生成。
+
+    Args:
+        ctx: 同步上下文。install: install 配置。
+    Returns:
+        各子步合并后的状态字符串。
+    Raises:
+        ReleasePublishError: 任一子步定位失败或写入后不符时抛出。
+    """
+    statuses = [_b4_zip_states_step(ctx, install)]  # 子步一：逐包 zip 名三态
+    if "packages_source" in install:
+        #   子步二：括号包名清单再生成（发现形态专属）——局部导入避免与 source 模块循环
+        from release_publish_docs_source import _b4_bracket_listing
+        statuses.append(_b4_bracket_listing(ctx))
+    if len(set(statuses)) == 1:
+        return statuses[0]
+    ctx["_step"] = "B4 安装步骤"  # 汇总行回归主步骤名
+    return _merge_statuses(ctx, statuses)
+
+
+def _b4_zip_states_step(ctx: dict, install: dict) -> str:
+    """B4 安装步骤的 zip 名三态子步（与 B1 包名格同一规则，按 zip 名定位列表项）。
 
     多包模式无 install_step_prefix——定位改为「全文列表项中含任一包旧/新 zip 名」：
     零命中视为静态跳过；多命中报唯一性错误；单命中在其内逐包三态判断。
@@ -199,10 +257,14 @@ def _b4_install_step_multi(ctx: dict, install: dict) -> str:
 
     def _package_items(snapshot) -> list:
         """收集快照里含任一包旧/新 zip 名的列表项（定位与写后确认共用）。"""
-        return [li for li in snapshot[2].iter("li")
-                if any(package["new_zip"] in feishu.visible_text(li)
-                       or package["old_zip"] in feishu.visible_text(li)
-                       for package in ctx["packages"])]
+        hits = []
+        for li in snapshot[2].iter("li"):
+            text = feishu.visible_text(li)  # 列表项可见文本
+            if any(package["new_zip"] in text
+                   or (package["old_zip"] and package["old_zip"] in text)
+                   for package in ctx["packages"]):
+                hits.append(li)
+        return hits
 
     hits = _package_items(ctx["install"])
     if not hits:
@@ -220,7 +282,7 @@ def _b4_install_step_multi(ctx: dict, install: dict) -> str:
         return _status(ctx, False, "已含新包名")
     new_xml = feishu.raw_block_xml(ctx["install"][1], "li", item.get("id"))
     for package in ctx["packages"]:  # 逐包替换（旧名 ≠ 新名才需要动）
-        if package["old_zip"] != package["new_zip"]:
+        if package["old_zip"] and package["old_zip"] != package["new_zip"]:
             new_xml = new_xml.replace(package["old_zip"], package["new_zip"])
     confirm = lambda snapshot: (lambda items: len(items) == 1 and all(
         state == "new" for state in _b1_zip_cell_states(ctx, feishu.visible_text(items[0]))))(
@@ -231,10 +293,11 @@ def _b4_install_step_multi(ctx: dict, install: dict) -> str:
 
 # ===========五、B5 现行形态段多包===========
 def _b5_current_state_multi(ctx: dict, install: dict) -> str:
-    """B5 现行形态段（多包）：逐包替换「包名-版本号」并更新日期（前后相同跳过）。
+    """B5 现行形态段（多包）：packages_source 形态走区段再生成；显式形态逐包替换。
 
-    替换基准为「包名-版本号」（不带 .zip 后缀）——以实测文档为准：现行形态段内
-    四独立专家包列的是带版本号的名字（fnb-inventory-analyst-1.3.0），无 .zip 后缀。
+    显式形态替换基准为「包名-版本号」（不带 .zip 后缀）——以实测文档为准：现行
+    形态段内四独立专家包列的是带版本号的名字（fnb-inventory-analyst-1.3.0），
+    无 .zip 后缀。
 
     Args:
         ctx: 同步上下文。install: install 配置。
@@ -243,6 +306,10 @@ def _b5_current_state_multi(ctx: dict, install: dict) -> str:
     Raises:
         ReleasePublishError: 段落不唯一、某包两名都缺失、日期形态不符或写入后不符时抛出。
     """
+    if "packages_source" in install:
+        #   发现形态：包名-版本号区段整体再生成（增包/删包/升版统一）——局部导入避免循环
+        from release_publish_docs_source import _b5_current_state_source
+        return _b5_current_state_source(ctx, install)
     ctx["_step"] = "B5 现行形态段"
     prefix = install["current_state_prefix"]  # 段前缀（含全角左括号）
     paragraph, current_xml = feishu.unique_paragraph(ctx["install"][1], ctx["install"][2], prefix)
@@ -269,10 +336,12 @@ def _b5_current_state_multi(ctx: dict, install: dict) -> str:
 
 # ===========六、B6 附件区多包===========
 def _b6_attachments_multi(ctx: dict) -> str:
-    """B6 附件区（多包）：逐包把新 zip 卡片插到该包旧版卡片之后（每个插入前重读重取锚点）。
+    """B6 附件区（多包）：逐包把新 zip 卡片插到锚点之后（每个插入前重读重取锚点）。
 
-    按 packages 顺序处理：同名卡片已存在→跳过；否则找该包旧版 zip 名卡片（必须唯一）
-    为锚点插入；dry_run 只打印逐包判断。
+    按 packages 顺序处理：同名卡片已存在→跳过；否则以该包旧版 zip 名卡片为锚；
+    新包（is_new，无旧版卡片）走兜底锚点——attachment_group_heading 所指 h3 分组
+    内最后一张附件卡片（见 release_publish_docs_source._b6_fallback_anchor）；
+    非新包找不到旧版卡片维持原报错。dry_run 只打印逐包判断。
 
     Args:
         ctx: 同步上下文。
@@ -290,8 +359,17 @@ def _b6_attachments_multi(ctx: dict) -> str:
         if feishu.figure_by_name(ctx["install"][2], package["new_zip"]):
             print(f"[B6 附件区] {'已做过将跳过' if ctx['dry_run'] else '已做过，跳过'}（{package['new_zip']}）")
             continue
-        old_figure = feishu.figure_by_name(ctx["install"][2], package["old_zip"])
-        if old_figure is None:
+        #   旧版卡片锚点：新包无旧 zip 名（old_zip 为 None）直接走兜底；非新包找旧卡，
+        #   找不到维持「文档与仓库不一致」原报错
+        old_figure = feishu.figure_by_name(ctx["install"][2], package["old_zip"]) \
+            if package["old_zip"] else None
+        if old_figure is not None:
+            anchor_id = old_figure.get("id")  # 常规锚点：该包旧版卡片
+        elif package.get("is_new"):
+            from release_publish_docs_source import _b6_fallback_anchor  # 局部导入避免循环
+            anchor_id = _b6_fallback_anchor(ctx, ctx["config"]["install"])
+            print(f"[B6 附件区] 新包 {package['name']} 无旧版卡片，改用分组末卡兜底锚点")
+        else:
             raise ReleasePublishError(
                 ctx["_step"], f"找不到包 {package['name']} 上一版本「{package['old_zip']}」的附件卡片，"
                               f"文档与仓库不一致，需人工核对")
@@ -300,7 +378,7 @@ def _b6_attachments_multi(ctx: dict) -> str:
             print(f"[B6 附件区] 将写入（{package['new_zip']}）")
             wrote = True
             continue
-        snapshot = feishu.insert_attachment_card(ctx["install_url"], old_figure.get("id"), package_file)
+        snapshot = feishu.insert_attachment_card(ctx["install_url"], anchor_id, package_file)
         ctx["install"] = snapshot
         new_figure = feishu.figure_by_name(snapshot[2], package["new_zip"])  # 写后重读确认
         if new_figure is None or feishu.attachment_size(new_figure) != package_file.stat().st_size:
@@ -311,3 +389,33 @@ def _b6_attachments_multi(ctx: dict) -> str:
     if not wrote:
         return _status(ctx, False, "全部包卡片已存在")
     return _status(ctx, True)
+
+
+# ===========七、B1 内容格 profile_template 形态===========
+def _b1_content_cell_template(ctx: dict, cells: list, install: dict) -> str:
+    """B1 内容格（profile_template 形态）：整段重写为模板渲染文本（保留首段 align）。
+
+    Args:
+        ctx: 同步上下文（experts 为 {experts} 渲染文本）。
+        cells: 本体行的格列表。install: install 配置。
+    Returns:
+        状态字符串。
+    Raises:
+        ReleasePublishError: ctx 缺 experts、格内无段落或写入后不符时抛出。
+    """
+    ctx["_step"] = "B1 清单表·内容格"
+    if "experts" not in ctx or not ctx["experts"]:
+        raise ReleasePublishError(ctx["_step"], "配置了 profile_template 但上下文缺 experts 渲染文本")
+    cell = cells[install["columns"]["content"]]  # 内容格
+    target_text = install["profile_template"].replace("{experts}", ctx["experts"])
+    paragraphs = list(cell.iter("p"))
+    if not paragraphs:
+        raise ReleasePublishError(ctx["_step"], "内容格内没有任何段落，现状与预期不符")
+    text = feishu.visible_text(paragraphs[0]).strip()
+    if text == target_text:
+        return _status(ctx, False, "已是目标介绍")
+    new_xml = f"<p{feishu.align_attr(paragraphs[0])}>{escape(target_text)}</p>"
+    confirm = lambda snapshot: (lambda ps: bool(ps) and feishu.visible_text(ps[0]).strip() == target_text)(
+        list(feishu.table_row_cells(snapshot[2], install["table_header"], install["manifest_row_marker"])[install["columns"]["content"]].iter("p")))
+    return _plan_or_run(ctx, text, target_text,
+                        lambda: _replace_block_confirmed(ctx, paragraphs[0].get("id"), new_xml, confirm))
