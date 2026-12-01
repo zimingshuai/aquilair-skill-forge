@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-01.2（2026-12-01 16:18）｜1 commits
+- `b449680` feat(release): 发布链适配插件目录新布局——目录发现的清单位置改为 <包>/.codebuddy-plugin/plugin.json，新增 non_package_dirs（登记不打包的目录）与 legacy_before（结构迁移前旧标签的旧布局声明，发版时据此解析上一发版标签）；回流技能定位统一为 plugins/<插件>/skills，共享技能改动落在主本；回流测试指向 plugins/ 布局并加定位单测（一致性 91 + 发布同步 195 + 回流 29 断言）
+> 要点：发布链适配插件目录新布局（清单位置、non_package_dirs、legacy_before 旧标签迁移声明）；回流技能定位统一为 plugins/<插件>/skills
+
 ## push/2026-12-01.1（2026-12-01 09:40）｜1 commits
 - `1f9e7d8` refactor(release): 发布链 15 工具收进 tools/release/（pack_workbuddy 仓根定位 parents[2]、tests/README/双手册路径联动，断言零改动）＋回流收集脚本移交 hub 回流卡（测试 COLLECT 改指 hub 脚本 importlib 加载、T1 带 --out、新增桌面解析断言）
 > 要点：发布链收进 tools/release/（结构修复：ZCode 技能 scripts 联接不再混入产线工具与嵌套技能）＋回流收集脚本移交 hub 回流卡
