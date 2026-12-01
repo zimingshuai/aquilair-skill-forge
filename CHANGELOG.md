@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-01.4（2026-12-01 18:01）｜1 commits
+- `18bf265` feat(reflow): 回流输入改为插件市场目录 zip——同事直接压缩 my-experts\plugins\ 发回，废弃 manifest+payload 专用格式；apply 重写为插件级两步定位（目录名→清单 name 唯一命中）、四态比对、共享技能副本采纳落主本并标注、版本号字段改动单独 ⚠️ 标记、同事所装版本参考；新增 marketplace_zip 拆分模块；测试重写 52 断言（T1 真实收集待归鸿纯技能收口后恢复）
+> 要点：回流输入改为插件市场目录 zip（废弃专用回流包格式）；apply 插件级定位与共享技能主本重定向；版本号改动单独标记
+
 ## push/2026-12-01.3（2026-12-01 16:32）｜1 commits
 - `88a7cc4` fix(compliance): 业务锻造师专家卡对齐 WorkBuddy 官方规范——清单补 categoryId=02-Engineering 与 author.email（照本体仓惯例），displayDescription 精简至 49 字（官方 40~50）；categoryId 此前留空系当时类目表无开发工具项，现官方已有 02 类目
 > 要点：业务锻造师专家卡对齐 WorkBuddy 官方规范（categoryId/author.email/displayDescription 精简）
