@@ -1,6 +1,6 @@
 """发版同步飞书多包显式清单用例（T8 组合版本解析 / T9 多包配置校验）与共用夹具。
 
-主要 Input：tools/release_publish*.py；T9 在临时三仓环境变异配置逐例校验；
+主要 Input：tools/release/release_publish*.py；T9 在临时三仓环境变异配置逐例校验；
 本文件另承载多包步骤用例（tests_multi_steps）共用的夹具——PACKAGES_CTX 上下文、
 _install_doc 主文档快照构造、_multi_ctx 同步上下文与 _setup_multi_tags 夹具仓。
 主要 Output：经 check 回调逐断言上报；全程只在系统临时目录建仓写文件，不碰飞书。

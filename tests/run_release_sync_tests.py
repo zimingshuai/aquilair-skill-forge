@@ -1,7 +1,7 @@
 """远程一致性测试：release-publish.json 驱动的推送/发版自动镜像与校验。
 
-主要 Input：tools/push_record.py 与 tools/release_record.py（sys.executable 子进程运行，
-cwd=repo，传 --repo .）；tools/release_config.py 与 tools/remote_sync.py（函数级导入）；
+主要 Input：tools/release/push_record.py 与 tools/release/release_record.py（sys.executable 子进程运行，
+cwd=repo，传 --repo .）；tools/release/release_config.py 与 tools/release/remote_sync.py（函数级导入）；
 每个用例在系统临时目录自建三仓环境——工作仓库 repo + 裸仓库 up.git/mirror.git，
 远程名 up（上游）与 mirror（镜像）。
 主要 Output：中文逐用例逐断言 PASS/FAIL 报告（====远程一致性测试通过/失败==== 定界）；
@@ -21,12 +21,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from tools.release_config import RELEASE_CONFIG_FILENAME, ReleaseConfigError, load_release_config
-from tools.remote_sync import verify_consistency
+from tools.release.release_config import RELEASE_CONFIG_FILENAME, ReleaseConfigError, load_release_config
+from tools.release.remote_sync import verify_consistency
 
 # PUSH_RECORD / RELEASE_RECORD：被测脚本路径（子进程运行对象）
-PUSH_RECORD = REPO_ROOT / "tools" / "push_record.py"
-RELEASE_RECORD = REPO_ROOT / "tools" / "release_record.py"
+PUSH_RECORD = REPO_ROOT / "tools" / "release" / "push_record.py"
+RELEASE_RECORD = REPO_ROOT / "tools" / "release" / "release_record.py"
 
 
 # ===========一、测试环境搭建==========

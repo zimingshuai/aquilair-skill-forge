@@ -20,9 +20,9 @@ import tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径以复用飞书原语
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径以复用飞书原语
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 from release_publish_e2e_testkit import check, failed
 import release_publish_e2e_testkit as testkit

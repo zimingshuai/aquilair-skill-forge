@@ -1,7 +1,7 @@
 """P4 新包接入零手工的发现与配置校验用例（T12 发现函数 / T13 有效顺序 / T14 模式校验）。
 
-主要 Input：tools/release_publish_discover.py（发现与有效顺序）、
-tools/release_config.py（配置加载）；T12b 的标签内发现在系统临时目录自建三仓
+主要 Input：tools/release/release_publish_discover.py（发现与有效顺序）、
+tools/release/release_config.py（配置加载）；T12b 的标签内发现在系统临时目录自建三仓
 环境（与主测试同构，只读标签不碰飞书）。
 主要 Output：check 回调逐断言上报（PASS/FAIL 由主测试运行器统一打印）。
 全程只在系统临时目录建目录/建仓写文件，不碰任何真实仓库与飞书。
@@ -11,10 +11,10 @@ import json
 import sys
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径（与主测试一致）
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径（与主测试一致）
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 from release_config import ReleaseConfigError, load_release_config
 from release_publish_discover import (

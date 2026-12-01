@@ -1,6 +1,6 @@
 """P4 新包接入零手工的文档步骤用例（T15 区段再生成 / T16 B6 兜底与内容格模板）。
 
-主要 Input：tools/release_publish_docs_multi.py 与 release_publish_docs_source.py
+主要 Input：tools/release/release_publish_docs_multi.py 与 release_publish_docs_source.py
 的步骤函数；文档快照在本地构造（形态对齐 hub 主文档实测结构：清单表第一格
 加粗引导 + 目录清单段、3.1 括号包名清单列表项、现行形态段、「业务应用包：」
 h3 分组 + h4 子分组 + 附件卡片）。dry-run 本地判断，全程不调飞书。
@@ -15,10 +15,10 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径（与主测试一致）
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径（与主测试一致）
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 import release_publish_feishu as feishu
 from release_publish_docs import step_b4, step_b5, step_b6

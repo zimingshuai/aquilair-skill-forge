@@ -1,13 +1,16 @@
 r"""同事技能改动回流测试：collect 收集 -> apply 比对/采纳全链 + 负路径。
 
 主要 Input：本机真实环境——installed_plugins.json（真收集）、三仓源仓库（真比对，
-只读）+ 系统临时目录（zip 重打包、报告落盘、负路径构造）。
+只读）+ 系统临时目录（zip 重打包、报告落盘、负路径构造）。collect 收集脚本唯一
+事实源在 hub 仓 aquilair-reflow 技能自带 scripts/（COLLECT 指向该文件，用 importlib
+按文件路径加载，本仓 tools/release 不再有副本）。
 主要 Output：中文逐用例逐断言 PASS/FAIL 报告（====同事技能改动回流测试通过/失败====
 定界）；退出码全过 0、任一 FAIL 1。T3 采纳会对源仓库 hub 仓产生唯一写入，用例内
 git checkout 还原并把还原后状态打印进断言证据（测试不留痕）。
 """
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -17,15 +20,23 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——注入导入路径以引用被测工具清单
+# REPO_ROOT：本仓（技能工厂仓）根目录——apply 维护者侧工具仍在本仓发布链
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
 
-from tools.collect_skill_changes import AQUILAIR_EXPERTS  # noqa: E402
+# COLLECT：同事改动收集脚本唯一事实源（hub 仓 aquilair-reflow 技能自带脚本，
+# 由同事侧回流专家「归鸿」执行）；APPLY：被测 apply 脚本路径（子进程运行对象）
+COLLECT = Path(r"D:\documents\elitesland-workspace\aquilair-business-hub"
+               r"\plugins\business-hub\skills\aquilair-reflow\scripts"
+               r"\collect_skill_changes.py")
+APPLY = REPO_ROOT / "tools" / "release" / "apply_skill_changes.py"
 
-# COLLECT / APPLY：被测脚本路径（子进程运行对象）
-COLLECT = REPO_ROOT / "tools" / "collect_skill_changes.py"
-APPLY = REPO_ROOT / "tools" / "apply_skill_changes.py"
+# HUB_COLLECT_MODULE：importlib 按文件路径加载的收集脚本模块对象（AQUILAIR_EXPERTS
+# 清单与 resolve_desktop_dir 的来源，不经过本仓导入路径）
+_spec = importlib.util.spec_from_file_location("hub_collect_skill_changes", COLLECT)
+HUB_COLLECT_MODULE = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(HUB_COLLECT_MODULE)
+# AQUILAIR_EXPERTS：Aquilair 分发专家清单（来自 hub 仓收集脚本）
+AQUILAIR_EXPERTS = HUB_COLLECT_MODULE.AQUILAIR_EXPERTS
 # DEFAULT_ROOT / HUB_REPO / T3_TARGET：apply 默认源仓库根、hub 仓、T3 模拟改动目标文件
 DEFAULT_ROOT = Path(r"D:\documents\elitesland-workspace")
 HUB_REPO = DEFAULT_ROOT / "aquilair-business-hub"
@@ -41,7 +52,7 @@ def _run(script: Path, *args: str, cwd: Path) -> tuple:
     Args:
         script: 被测脚本路径。
         *args: 附加命令行参数。
-        cwd: 子进程工作目录（collect 的 zip 与 apply 的默认报告都落在 cwd）。
+        cwd: 子进程工作目录（apply 的默认报告落在 cwd；collect 的 zip 落盘由 --out 决定）。
     Returns:
         (退出码, stdout+stderr 合并文本)。
     """
@@ -100,13 +111,16 @@ def _report_text(path: Path) -> str:
 
 # ===========一、真实收集与全链比对（T1~T2）==========
 def case_t1(check, ctx: dict) -> None:
-    """T1 真实收集结构断言：zip 命名/manifest 键集/文件集一致/全量指纹/排除混入。"""
-    tmp = ctx["base"] / "t1"  # session 临时目录下的收集工作目录（zip 落这里，供 T2/T3 复用）
+    """T1 真实收集结构断言：--out 定向落盘/桌面解析/zip 命名/manifest 键集/文件集一致/全量指纹。"""
+    tmp = ctx["base"] / "t1"  # --out 指定的输出目录（zip 落这里，供 T2/T3 复用）
     tmp.mkdir(parents=True, exist_ok=True)
-    code, out = _run(COLLECT, cwd=tmp)
+    #   cwd 设为 session 基目录（区别于 --out 目录）：证明 zip 由 --out 决定而非落 cwd
+    code, out = _run(COLLECT, "--out", str(tmp), cwd=ctx["base"])
     check("collect 退出码为 0", code == 0, "退出码=%d\n%s" % (code, out[-500:]))
+    desktop = HUB_COLLECT_MODULE.resolve_desktop_dir()  # 只解析桌面位置，不往桌面写任何文件
+    check("resolve_desktop_dir 返回的桌面目录存在", desktop.is_dir(), str(desktop))
     zips = list(tmp.glob("skill-changes-*.zip"))
-    check("zip 命名形如 skill-changes-YYYYMMDD-HHMMSS.zip", len(zips) == 1 and
+    check("zip 落在 --out 目录且命名形如 skill-changes-YYYYMMDD-HHMMSS.zip", len(zips) == 1 and
           bool(re.fullmatch(r"skill-changes-\d{8}-\d{6}\.zip", zips[0].name)),
           "找到 %s" % [p.name for p in zips])
     zp = zips[0]

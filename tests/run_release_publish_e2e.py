@@ -17,9 +17,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径以复用飞书原语
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径以复用飞书原语
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 # NOTE_BASELINE：v0.6.0 基线标签的版本节正文（随意内容，仅用于搭两标签环境）
 NOTE_BASELINE = "- 基线版本：用于搭建两标签验收环境"
@@ -177,8 +177,8 @@ def main() -> int:
                         help="被测脚本所在仓库根（默认测试文件上两级）")
     args = parser.parse_args()
     repo_root = Path(args.repo_root)  # 被测脚本所在仓库根
-    release_record = repo_root / "tools" / "release_record.py"  # 发版脚本路径
-    release_publish = repo_root / "tools" / "release_publish.py"  # 发布脚本路径
+    release_record = repo_root / "tools" / "release" / "release_record.py"  # 发版脚本路径
+    release_publish = repo_root / "tools" / "release" / "release_publish.py"  # 发布脚本路径
     note = Path(args.note_file).read_text(encoding="utf-8").strip()  # v0.6.1 版本节正文
     notify = {"target_type": args.notify_type, "target_id": args.notify_id, "identity": args.identity,
               "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n"

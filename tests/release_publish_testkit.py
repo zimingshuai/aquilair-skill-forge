@@ -2,7 +2,7 @@
 
 用途：承载 run_release_publish_tests 薄 runner 体系（本文件 + tests_core /
 tests_multi / tests_multi_steps / tests_p4* 用例模块）共用的测试基础设施——
-tools 导入路径注入、三仓环境（工作仓 + 上游/镜像裸远程）搭建与清理、写文件
+tools/release 导入路径注入、三仓环境（工作仓 + 上游/镜像裸远程）搭建与清理、写文件
 提交、被测脚本子进程运行、ReleasePublishError 断言原语、仓库不变量快照。
 用例与断言在各用例模块；本模块不含任何用例。
 
@@ -22,21 +22,22 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入两个导入路径：
-# 根路径与 tools 路径都要注入——release_publish*.py 内部按 tools 目录惯例裸导入，
+# 根路径与 tools/release 路径都要注入——release_publish*.py 内部按脚本目录惯例裸导入，
 # 测试用同一裸模块名引用，保证与子进程运行时是同一套模块实例
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 from release_publish_docs import ReleasePublishError  # noqa: E402  _expect_error 断言的异常类型
 
 # PUBLISH / RELEASE_RECORD：被测脚本路径（子进程运行对象）
-PUBLISH = REPO_ROOT / "tools" / "release_publish.py"
-RELEASE_RECORD = REPO_ROOT / "tools" / "release_record.py"
+PUBLISH = REPO_ROOT / "tools" / "release" / "release_publish.py"
+RELEASE_RECORD = REPO_ROOT / "tools" / "release" / "release_record.py"
 # PACK_SCRIPT / PACK_MANIFEST：仓库内假打包脚本与清单的相对路径（与正式配置一致）
 PACK_SCRIPT = "plugins/ontology-forge/scripts/pack_workbuddy.py"
 PACK_MANIFEST = "plugins/ontology-forge/.codebuddy-plugin/plugin.json"
-# PACK_SCRIPT_MULTI：多包假打包脚本相对路径（hub 形态，与正式配置一致）
+# PACK_SCRIPT_MULTI：多包假打包脚本相对路径（hub 形态，与 hub 正式配置一致；
+# 假脚本按 parents[1] 定位 workbuddy/experts-src，必须位于仓内 tools/ 层级）
 PACK_SCRIPT_MULTI = "tools/pack_workbuddy.py"
 # NOTE_V061：v0.6.1 默认版本节正文（多行列表，含加粗/反引号/链接各形态）
 NOTE_V061 = ("- 飞书发布联调版：**新增** release_publish 三个模块\n"

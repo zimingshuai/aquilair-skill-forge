@@ -1,7 +1,7 @@
 """发版同步飞书单包线用例（T1~T7）：版本节解析、notes_plain、工件产出、配置校验、
 幂等键、release_record 不触发发布与 release_publish 只读预览。
 
-主要 Input：tools/release_publish*.py（函数级导入与 sys.executable 子进程运行）；
+主要 Input：tools/release/release_publish*.py（函数级导入与 sys.executable 子进程运行）；
 每个用例在系统临时目录自建三仓环境（testkit.temp_env），造 v0.6.0 / v0.6.1 两个
 发版标签与假的打包脚本、清单；T7 使用两个验收靶文档地址真读（只读，不写）。
 主要 Output：经 check 回调逐断言上报（PASS/FAIL 由 runner 统一打印）；全程只在

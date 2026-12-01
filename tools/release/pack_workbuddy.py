@@ -16,8 +16,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-# PLUGIN_ROOT：插件根目录（本脚本位于仓库 tools/，插件在其上一级的 plugins/skill-forge）
-PLUGIN_ROOT = Path(__file__).resolve().parents[1] / "plugins" / "skill-forge"
+# PLUGIN_ROOT：插件根目录（本脚本位于仓库 tools/release/，插件在其上两级的 plugins/skill-forge）
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "plugins" / "skill-forge"
 # MANIFEST：WorkBuddy 清单路径（版本号来源）
 MANIFEST = PLUGIN_ROOT / ".codebuddy-plugin" / "plugin.json"
 # PACKAGE_NAME：zip 内根目录名（WorkBuddy Expert 规范：插件名即目录名）

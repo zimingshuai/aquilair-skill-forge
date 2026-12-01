@@ -1,7 +1,7 @@
 """hub 多包线「新包接入零手工」端到端轮：v0.8.0 后新增第五包目录，配置一字不改发 v0.9.0。
 
 主要 Input：hub 夹具工作仓库（主 e2e 已发 v0.8.0）、命令行参数（两份验收靶副本地址、
-通知群）、tools/release_record.py（真实发版链）。第五包 = zenith-demand-scout v0.1.0
+通知群）、tools/release/release_record.py（真实发版链）。第五包 = zenith-demand-scout v0.1.0
 （合法清单 + 复用技能实体 + displayName/profession），字母序排 order 之外最后。
 主要 Output：控制台打印发版完整输出与逐项断言（发现自动纳入 / 组合版本 / B1 目录
 清单段 / B4 括号清单 / B5 包段 / B6 分组末卡兜底 / profile 新人设 / 旧四包零打扰）。
@@ -11,9 +11,9 @@ import json
 import sys
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径以复用飞书原语
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径以复用飞书原语
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 import release_publish_feishu as feishu
 from release_publish_e2e_testkit import _commit_file, _run_tool, check
@@ -53,7 +53,7 @@ def add_fifth_package_and_release(repo: Path, args) -> None:
     _commit_file(repo, f"workbuddy/experts-src/{FIFTH_PACKAGE}/agents/{FIFTH_PACKAGE}.md",
                  f"# {FIFTH_PACKAGE} 人设\n", "chore: 第五包人设")
     #   2. 配置文件一字不改，直接走真实发版链（预检→建节→打标签→推远程→飞书发布）
-    release_record = REPO_ROOT / "tools" / "release_record.py"  # 发版脚本路径
+    release_record = REPO_ROOT / "tools" / "release" / "release_record.py"  # 发版脚本路径
     code, out = _run_tool(repo, release_record, "--version", "v0.9.0", "--note", NOTE_V090)
     print("====新包接入轮发版命令完整输出====")
     print(out)

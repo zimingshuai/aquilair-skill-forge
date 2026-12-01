@@ -1,7 +1,7 @@
 """hub 多包发版同步飞书端到端自测的共用工具（环境搭建、运行与断言上报原语）。
 
 用途：承载 run_release_publish_e2e_hub 薄 runner 体系（本文件 + e2e_hub_cases /
-e2e_forge_cases / e2e_hub_p4 用例模块）共用的测试基础设施——tools 导入路径注入、
+e2e_forge_cases / e2e_hub_p4 用例模块）共用的测试基础设施——tools/release 导入路径注入、
 飞书原语与 notes_plain 复算导入、两线版本节正文常量、同步步骤名清单、工作仓库
 搭建（git 三仓）、被测脚本子进程运行与 check/failed 断言上报。用例与断言在
 各用例模块；本模块不含任何用例。
@@ -17,9 +17,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools 导入路径以复用飞书原语
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级，注入 tools/release 导入路径以复用飞书原语
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 import release_publish_feishu as feishu  # noqa: E402  读副本版本号/内容断言、撤回消息
 from release_publish import plain_notes  # noqa: E402,F401  复算 notes_plain 供文档内容断言

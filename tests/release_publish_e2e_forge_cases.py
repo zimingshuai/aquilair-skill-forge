@@ -1,6 +1,6 @@
 """技能工厂③线（业务锻造师单包）端到端用例：夹具 / 发版 v0.3.4 / 全链断言。
 
-主要 Input：tools/release_record.py（子进程真实发版链）、两份验收靶副本地址（args）。
+主要 Input：tools/release/release_record.py（子进程真实发版链）、两份验收靶副本地址（args）。
 夹具为工厂仓单包完整形态（真实打包脚本随标签验证）。
 主要 Output：控制台打印发版完整输出与逐项断言（check 回调）；正式写入只落
 自建验收靶副本。
@@ -40,7 +40,7 @@ def _forge_config(changelog_doc: str, install_doc: str, notify_chat: str, label:
                     "note_template": "<p><b>③业务锻造师 {version}</b>——{notes}（明细见《版本与更新记录》）</p>",
                     "install_step_prefix": "解压 aquilair-skill-forge-", "current_state_prefix": "现行形态（"},
         "artifacts": [{"type": "source_snapshot"},
-                      {"type": "command", "command": ["{python}", "tools/pack_workbuddy.py", "--out", "{out_dir}"],
+                      {"type": "command", "command": ["{python}", "tools/release/pack_workbuddy.py", "--out", "{out_dir}"],
                        "manifest": "plugins/skill-forge/.codebuddy-plugin/plugin.json"},
                       {"type": "diffstat"}],
         "notify": {"target_type": "chat", "target_id": notify_chat, "identity": "bot",
@@ -63,8 +63,8 @@ def setup_forge_fixture(repo: Path, args) -> None:
     for skill in ("skill-create", "skill-eval"):
         _commit_file(repo, f"plugins/skill-forge/skills/{skill}/SKILL.md", f"# {skill}\n", "chore: 技能")
     _commit_file(repo, "plugins/skill-forge/tools/pack.py", "print('ok')\n", "chore: 插件工具")
-    forge_pack = (REPO_ROOT / "tools" / "pack_workbuddy.py").read_text(encoding="utf-8")
-    _commit_file(repo, "tools/pack_workbuddy.py", forge_pack, "chore: 打包脚本（工厂仓真实实现）")
+    forge_pack = (REPO_ROOT / "tools" / "release" / "pack_workbuddy.py").read_text(encoding="utf-8")
+    _commit_file(repo, "tools/release/pack_workbuddy.py", forge_pack, "chore: 打包脚本（工厂仓真实实现）")
     _commit_file(repo, "release-publish.json",
                  json.dumps(_forge_config(args.changelog_doc, args.install_doc, args.notify_chat,
                                           args.forge_label),
@@ -89,7 +89,7 @@ def run_forge_release(repo: Path, args) -> None:
     manifest["version"] = "0.3.4"  # 本次发版版本（与标签一致，单包校验要求）
     _commit_file(repo, manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2),
                  "chore: 升版 0.3.4")
-    release_record = REPO_ROOT / "tools" / "release_record.py"  # 发版脚本路径
+    release_record = REPO_ROOT / "tools" / "release" / "release_record.py"  # 发版脚本路径
     code, out = _run_tool(repo, release_record, "--version", "v0.3.4", "--note", NOTE_FORGE)
     print("====工厂发版命令完整输出====")
     print(out)

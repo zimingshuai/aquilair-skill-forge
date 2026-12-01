@@ -1,6 +1,6 @@
 """发版同步飞书多包步骤用例（T10 步骤判断 dry-run 本地 / T11 步骤 7 多包定位子进程）。
 
-主要 Input：tools/release_publish*.py 与 release_publish_tests_multi 的夹具
+主要 Input：tools/release/release_publish*.py 与 release_publish_tests_multi 的夹具
 （PACKAGES_CTX / _install_doc / _multi_ctx / _b1_cells / _setup_multi_tags）；
 T10 全程本地判断不调飞书；T11 以子进程运行 release_publish（缺一 zip 报错 / 四包齐
 定位成功，随后因假文档地址失败属预期）。

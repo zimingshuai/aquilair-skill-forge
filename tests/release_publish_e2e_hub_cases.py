@@ -1,6 +1,6 @@
 """hub 多包线端到端用例（目录发现形态夹具 / 发版 v0.8.0 与逐项断言 / 幂等重跑）。
 
-主要 Input：tools/release_record.py 与 release_publish.py（子进程真实发版链）、
+主要 Input：tools/release/release_record.py 与 release_publish.py（子进程真实发版链）、
 两份验收靶副本地址（args）。夹具为 hub 目录发现形态（packages_source +
 attachment_group_heading + profile_template，清单含 displayName/profession）。
 主要 Output：控制台打印发版完整输出与逐项断言（check 回调）；正式写入只落
@@ -135,7 +135,7 @@ def run_hub_release(repo: Path, args) -> None:
     fnb_manifest["version"] = "1.3.1"  # 本次升版的包版本
     _commit_file(repo, "workbuddy/experts-src/fnb-inventory-analyst/plugin.json",
                  json.dumps(fnb_manifest, ensure_ascii=False, indent=2), "chore: fnb 升 1.3.1")
-    release_record = REPO_ROOT / "tools" / "release_record.py"  # 发版脚本路径
+    release_record = REPO_ROOT / "tools" / "release" / "release_record.py"  # 发版脚本路径
     code, out = _run_tool(repo, release_record, "--version", "v0.8.0", "--note", NOTE_HUB)
     print("====hub 发版命令完整输出====")
     print(out)
@@ -220,7 +220,7 @@ def rerun_hub_publish(repo: Path, args, version: str = "v0.8.0") -> None:
         repo: hub 夹具工作仓库路径。args: 命令行参数（文档地址）。
         version: 重跑的发版标签（默认 v0.8.0；P4 新包轮后重跑传 v0.9.0）。
     """
-    release_publish = REPO_ROOT / "tools" / "release_publish.py"  # 发布脚本路径
+    release_publish = REPO_ROOT / "tools" / "release" / "release_publish.py"  # 发布脚本路径
     revisions_before = tuple(feishu.read_doc(url)[0] for url in (args.changelog_doc, args.install_doc))
     code, out = _run_tool(repo, release_publish, "--version", version)
     print(f"====hub 重跑 release_publish {version} 完整输出====")

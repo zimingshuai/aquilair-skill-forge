@@ -94,7 +94,7 @@ python tools/sync_knowledge.py <hub仓库路径>            # 镜像同步快照
 
 发版成功且标签在全部远程一致后，`release_record.py` 会自动调用 `release_publish.py`，同步以下位置：①《版本与更新记录》明细区新增本版条目（`### 标题 + 发版要点`）；②条目之下按 `artifacts` 顺序上传工件附件；③当前版本总览表本体行的当前版本 / 发布日 / 内容摘要与总览标题日期；④主文档清单表本体行的安装包名、版本与内容介绍；⑤主文档更新说明引用块（②条目内容与「更新说明」日期）；⑥主文档安装步骤与「现行形态」段里的包名与日期；⑦主文档附件区上传新安装包；⑧按 `notify` 配置发送发版通知。
 
-重跑是安全的：每一步先读文档现状再做判断，已做过的跳过、缺的补上；通知带幂等键（`{label}-{version}`），同键重发不会产生第二条消息。任一步失败命令以非零退出并在标准错误输出 `====飞书发布失败====: 步骤=…；原因=…`（发版本身不回滚）；修复后直接重跑 `python tools/release_publish.py --repo <仓库> --version <标签>`，可先加 `--dry-run` 只读预览每一步「将写入」还是「已做过将跳过」。
+重跑是安全的：每一步先读文档现状再做判断，已做过的跳过、缺的补上；通知带幂等键（`{label}-{version}`），同键重发不会产生第二条消息。任一步失败命令以非零退出并在标准错误输出 `====飞书发布失败====: 步骤=…；原因=…`（发版本身不回滚）；修复后直接重跑 `python tools/release/release_publish.py --repo <仓库> --version <标签>`，可先加 `--dry-run` 只读预览每一步「将写入」还是「已做过将跳过」。
 
 一键安装链接不在自动范围内：新安装包上传后需人工在 WorkBuddy 重新分享，再把新链接更新到主文档 3.2 节。
 
@@ -110,6 +110,7 @@ aquilair-skill-forge/
 ├── evals/                     # 评估能力层：规范主本 + promptfoo 框架（数据层在 hub 仓）
 ├── aquilair-knowledge/        # 知识库主本：sources/ 溯源区 + research/ 调研决策
 ├── tools/                     # pack_skill 打包 / lint_skills 巡检 / skill-eval-generator 用例生成 / sync_knowledge 快照同步
+├── tools/release/             # 发布链：推送记录 / 发版 / 双远程一致 / 发版同步飞书（同事改动回流在 hub 仓回流卡：reflow-courier / aquilair-reflow）
 └── tests/                     # 插件基础设施测试
 ```
 

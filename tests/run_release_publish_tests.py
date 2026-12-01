@@ -17,11 +17,11 @@
 import sys
 from pathlib import Path
 
-# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级；testkit 内部完成 tools 导入路径注入，
-# 此处再注入一次保证 runner 直接导入 tools 模块（如无）时同样可用
+# REPO_ROOT：仓库根目录——tests/ 与 tools/ 同级；testkit 内部完成 tools/release 导入路径注入，
+# 此处再注入一次保证 runner 直接导入 tools/release 模块（如无）时同样可用
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "release"))
 
 from release_publish_tests_core import CORE_CASES
 from release_publish_tests_multi import MULTI_CASES
