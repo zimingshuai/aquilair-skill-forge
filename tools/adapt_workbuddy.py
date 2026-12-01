@@ -34,15 +34,17 @@ AGENT_FRONTMATTER = {
 }
 # AGENT_NAME：专家卡对应的 agent 人设名（agents/ 下唯一人设）
 AGENT_NAME = "aquilair-skill-smith"
-# EXPERT_META：专家卡字段（对齐 my-experts 市场内 fde / supply-chain 两个专家插件的既有惯例）。
-# 不写 categoryId：专家中心按目录筛选时无对应「开发工具」类目，留空则「全部」可见、按类筛选时隐藏；
-# 要挂某个类目时补一行即可。avatar 由 tools/make_forge_avatar.py 生成（一次性资产，脚本不重画）。
+# EXPERT_META：专家卡字段（对齐 my-experts 市场内 fde 等专家插件的既有惯例）。
+# categoryId：2026-12-01 起按 WorkBuddy 官方 15 类目填写（02-Engineering 技术工程，用户拍板）；
+# 此前不写是因当时类目表无开发工具项、留空可保「全部」可见。
+# avatar 由 tools/make_forge_avatar.py 生成（一次性资产，脚本不重画）。
 EXPERT_META = {
+    "categoryId": "02-Engineering",
     "displayName": {"en": "Aquilair Skill Smith", "zh": "天鹰·业务锻造师"},
     "profession": {"en": "Aquilair Skill Factory Master", "zh": "Aquilair 技能工厂总师"},
     "displayDescription": {
         "en": "Skill factory master for skill developers: runs the six-step pipeline (init, live-probe, scoping, template, wiring, acceptance), diagnoses failed evals into four evidence-backed categories, and ingests domain knowledge bases. Drafts and reports only - the developer owns promotion and release.",
-        "zh": "面向技能开发者的工厂总师：编排六步流水线（立项→实测→划界→模板→接线→验收）、评估 FAIL 四类带证据归因、域知识库摄取编译。只产草稿与报告，转正与发布由开发者拍板。",
+        "zh": "技能工厂总师：六步流水线产出新业务技能，评估失败归因，知识库摄取编译；只产草稿，发布由开发者拍板。",
     },
     "defaultInitPrompt": {
         "zh": "把这个新业务域（MCP 服务 + 业务文档包）接入技能工厂，从立项走到验收",
@@ -138,6 +140,7 @@ def build_plugin_manifest(repo_root: Path) -> dict:
         "skills": [f"./skills/{name}" for name in skill_names],
         "agents": [f"./agents/{name}.md" for name in agent_names],
         "plugin": PLUGIN_NAME,
+        "categoryId": EXPERT_META["categoryId"],
         "displayName": EXPERT_META["displayName"],
         "profession": EXPERT_META["profession"],
         "displayDescription": EXPERT_META["displayDescription"],
