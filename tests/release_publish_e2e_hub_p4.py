@@ -42,15 +42,16 @@ def add_fifth_package_and_release(repo: Path, args) -> None:
     """
     from datetime import date
     today = date.today().isoformat()  # 发版日期（release_record 取当天）
-    #   1. 第五包：合法清单（含 displayName/profession）+ 人设文件；技能复用已有实体
-    _commit_file(repo, f"workbuddy/experts-src/{FIFTH_PACKAGE}/plugin.json", json.dumps({
+    #   1. 第五包（plugins/ 下，与既有包同布局）：合法清单（含 displayName/profession）
+    #      + 人设文件；技能复用已有实体
+    _commit_file(repo, f"plugins/{FIFTH_PACKAGE}/.codebuddy-plugin/plugin.json", json.dumps({
         "name": FIFTH_PACKAGE, "version": FIFTH_VERSION, "expertType": "agent",
         "agentName": FIFTH_PACKAGE, "avatar": "avatars/expert.jpg",
         "agents": [f"./agents/{FIFTH_PACKAGE}.md"], "skills": ["./skills/skill-data-delivery"],
         "displayName": {"en": "Yue", "zh": FIFTH_DISPLAY},
         "profession": {"en": "Supply Chain Scout", "zh": FIFTH_PROFESSION}},
         ensure_ascii=False), "chore: 第五包清单")
-    _commit_file(repo, f"workbuddy/experts-src/{FIFTH_PACKAGE}/agents/{FIFTH_PACKAGE}.md",
+    _commit_file(repo, f"plugins/{FIFTH_PACKAGE}/agents/{FIFTH_PACKAGE}.md",
                  f"# {FIFTH_PACKAGE} 人设\n", "chore: 第五包人设")
     #   2. 配置文件一字不改，直接走真实发版链（预检→建节→打标签→推远程→飞书发布）
     release_record = REPO_ROOT / "tools" / "release" / "release_record.py"  # 发版脚本路径

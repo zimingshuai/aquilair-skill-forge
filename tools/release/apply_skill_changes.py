@@ -24,8 +24,8 @@ from typing import Dict, List, Optional, Tuple
 
 # DEFAULT_REPOS_ROOT：默认源仓库根（三仓 aquilair-* 的父目录，可用 --repos-root 覆盖）
 DEFAULT_REPOS_ROOT = r"D:\documents\elitesland-workspace"
-# SOURCE_REPOS：定位域=规格给定的三仓（技能->仓映射不硬编码，按技能目录名在三仓
-# plugins/*/skills/ 下搜索唯一命中；repos-root 下的其他目录不参与定位）
+# SOURCE_REPOS：定位域=规格给定的三仓（技能->仓映射不硬编码，按技能目录名在三仓统一的
+# plugins/<插件>/skills 布局下搜索并消解主本；repos-root 下的其他目录不参与定位）
 SOURCE_REPOS = ("aquilair-ontology-forge", "aquilair-skill-forge", "aquilair-business-hub")
 # EXCLUDED_DIRS / EXCLUDED_SUFFIX：与同事端对称的排除项（收集时排除的文件不进比对域）
 EXCLUDED_DIRS = {"__pycache__", ".meta-cache"}
@@ -111,22 +111,35 @@ def load_payload(zip_path: Path) -> Tuple[dict, Dict[str, Dict[str, bytes]]]:
         raise ApplyError("不是合法 zip 文件（%s）：%s" % (zip_path, exc))
 
 
-def locate_top(top: str, repos_root: Path) -> List[Path]:
-    """在三仓（SOURCE_REPOS）的 plugins/*/skills/ 下搜索同名技能顶层条目（目录或文件）。
+def locate_top(top: str, repos_root: Path) -> Tuple[List[Path], bool]:
+    """在三仓统一的 plugins/<插件>/skills 布局下搜索同名技能顶层条目（目录或文件），并消解共享技能主本。
+
+    三仓（本体/工厂/业务）技能布局一致：技能位于 <仓>/plugins/<插件>/skills/。多处命中时
+    若恰有一个命中所在的插件目录名等于技能名（主本，其余命中为同步副本），定位到
+    主本并标记共享；否则原样返回全部命中（由调用方按零/多处命中处理）。
 
     Args:
         top: payload skills/ 顶层条目名（技能目录名或顶层文件名）。
         repos_root: 源仓库根目录。
     Returns:
-        唯一命中时为单元素列表；零命中或多处命中时为 0 或多个路径。
+        (消解后的命中路径列表, 是否为共享技能主本消解)——唯一命中为单元素列表且
+        共享标记 False；主本消解后为主本单元素列表且共享标记 True；零命中或无主本
+        的多处命中原样返回且共享标记 False。
     """
     hits: List[Path] = []
     for repo_name in SOURCE_REPOS:  # 定位域=三仓；技能->仓映射按目录名搜索得出，不硬编码
-        for skills_dir in sorted((repos_root / repo_name).glob("plugins/*/skills")):
+        repo_dir = repos_root / repo_name
+        # 三仓统一布局：技能在 plugins/<插件>/skills/ 下（业务仓插件目录已归入 plugins/）
+        for skills_dir in sorted(repo_dir.glob("plugins/*/skills")):
             target = skills_dir / top
             if target.exists():
                 hits.append(target)
-    return hits
+    shared = False  # 是否发生了共享技能主本消解（报告层据此提示同步副本）
+    if len(hits) > 1:
+        masters = [p for p in hits if p.parent.parent.name == top]  # 所在插件目录名 == 技能名 → 主本
+        if len(masters) == 1:
+            hits, shared = masters, True  # 共享技能：定位主本，其余命中视为副本不参与比对
+    return hits, shared
 
 
 def list_source_files(skills_dir: Path, top: str) -> Dict[str, Path]:
@@ -174,8 +187,8 @@ def compare(payload: Dict[str, Dict[str, bytes]], manifest: dict, repos_root: Pa
         entry = manifest["experts"][name]
         info = {"entry": entry, "items": []}
         for top in sorted({rel.split("/")[0] for rel in files}):  # skills/ 顶层条目名（目录或文件）
-            hits = locate_top(top, repos_root)
-            item = {"top": top, "hits": hits, "status": {}, "sources": {}}
+            hits, shared = locate_top(top, repos_root)
+            item = {"top": top, "hits": hits, "shared": shared, "status": {}, "sources": {}}
             if len(hits) == 1:  # 唯一命中：键空间统一为相对源 skills_dir，逐文件比对
                 skills_dir = hits[0].parent
                 item["skills_dir"] = skills_dir
@@ -250,6 +263,9 @@ def build_report(zip_path: Path, report: dict) -> str:
         for item in info["items"]:
             if len(item["hits"]) != 1:
                 continue
+            if item.get("shared"):  # 共享技能（主本+副本消解定位）：提示采纳后同步副本
+                lines.append("- [共享技能] %s：改动落在主本，采纳后需运行主本所在仓的同步脚本更新副本"
+                             % item["top"])
             for rel, status in sorted(item["status"].items()):
                 lines.append("- [%s] %s ｜ 基线 %s ｜ 源仓 %s@%s"
                              % (status, rel, entry.get("version", "?"), item["repo"], item["head"]))
@@ -262,7 +278,7 @@ def build_report(zip_path: Path, report: dict) -> str:
     if pending:
         lines += ["## 无法定位", ""]
         for name, item in pending:
-            reason = "零命中（源仓库各仓 plugins/*/skills/ 下无同名条目——新技能？）" if not item["hits"] \
+            reason = "零命中（源仓库各仓 plugins/*/skills 下均无同名条目——新技能？）" if not item["hits"] \
                 else "多处命中：%s" % "、".join(str(h) for h in item["hits"])
             lines.append("- %s / %s：%s" % (name, item["top"], reason))
         lines.append("")

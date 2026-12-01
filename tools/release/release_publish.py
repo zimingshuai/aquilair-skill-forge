@@ -8,8 +8,9 @@ CHANGELOG 版本节、导出标签快照、按配置产出工件（源码快照 
 安装包分三种模式（install 段模式键互斥）：单包模式要求包清单版本 == 标签版本；
 多包显式清单（install.packages）按配置逐包读清单版本（独立于仓标签）；多包目录
 发现（install.packages_source）在本次标签快照与上一发版标签内分别从包目录发现
-包集合（新包 = 现集合有、旧集合无），组合版本、zip 命名与文档同步全部改用发现
-结果，新包接入除把包目录放进包目录外零手工。多包模式组合成组合版本文本
+包集合（新包 = 现集合有、旧集合无；快照内恒用现行布局，上一发版标签早于配置的
+legacy_before.tag 时按旧布局迁移声明解析），组合版本、zip 命名与文档同步全部
+改用发现结果，新包接入除把包目录放进包目录外零手工。多包模式组合成组合版本文本
 （composite_version）供总览表与清单表同步用；配置 profile_template 时内容格按
 {experts}（各包「显示名·职称」人设连接）渲染。
 准备段（版本节读取 / 快照导出 / 工件产出 / 组合版本与包清单读取）在
@@ -31,6 +32,7 @@ from release_config import load_release_config
 from release_publish_discover import (
     discover_packages,
     discover_packages_from_tag,
+    manifest_rel_path,
     read_manifest_profiles,
     read_source_versions_snapshot,
     read_source_versions_tag,
@@ -177,12 +179,17 @@ def run(repo: Path, version: str, config_path: Path | None = None,
             #   多包目录发现形态：本次标签快照与上一发版标签各自发现包集合（新包 = 现有旧无），
             #   两代组合版本、zip 命名与文档同步全部改用发现结果
             order = source_cfg.get("order")  # 有效顺序配置（可选）
-            source_dir = source_cfg["dir"].replace("\\", "/")  # 包目录仓库相对路径（posix 化供 git 用）
+            source_dir = source_cfg["dir"].replace("\\", "/")  # 包目录仓库相对路径（"." 表仓库根；posix 化供 git 用）
+            non_package_dirs = source_cfg.get("non_package_dirs")  # 登记不打包的目录名（可选）
+            legacy_before = source_cfg.get("legacy_before")  # 旧布局迁移声明（可选；早于其 tag 的发版标签按旧布局解析）
             template = source_cfg["name_template"]  # 安装包命名模板
-            current_names = discover_packages(snapshot_dir / source_dir, order)  # 现集合（有效顺序）
-            prev_names = discover_packages_from_tag(repo, prev_tag, source_dir, order)  # 旧集合
+            current_names = discover_packages(snapshot_dir / source_dir, order,
+                                              non_package_dirs)  # 现集合（有效顺序；快照内恒用现行布局）
+            prev_names = discover_packages_from_tag(repo, prev_tag, source_dir, order,
+                                                    non_package_dirs, legacy_before)  # 旧集合（按标签与分界的关系选布局）
             manifest_versions = read_source_versions_snapshot(snapshot_dir, source_dir, current_names)
-            prev_versions = read_source_versions_tag(repo, prev_tag, source_dir, prev_names)
+            prev_versions = read_source_versions_tag(repo, prev_tag, source_dir, prev_names,
+                                                     legacy_before)  # 旧集合版本（布局选择与发现一致）
             composite = composite_version(manifest_versions, current_names)
             old_composite = composite_version(prev_versions, prev_names)
             zip_names = {name: resolve_source_zip_name(template, name, manifest_versions[name])
@@ -240,8 +247,8 @@ def run(repo: Path, version: str, config_path: Path | None = None,
         if install_cfg.get("profile_template") and packages_ctx is not None:
             #   内容格模板（多包可选）：读现集合人设 → {experts} 渲染文本（顺序 = 有效顺序）
             if source_cfg:
-                manifest_paths = {item["name"]: f"{source_dir}/{item['name']}/plugin.json"
-                                  for item in packages_ctx}  # {包名: 清单相对路径}
+                manifest_paths = {item["name"]: manifest_rel_path(source_dir, item["name"])
+                                  for item in packages_ctx}  # {包名: 清单相对路径（.codebuddy-plugin/）}
             else:
                 manifest_paths = {name: item["manifest"]
                                   for item, name in zip(packages_cfg, manifest_versions)}

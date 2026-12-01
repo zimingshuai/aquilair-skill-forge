@@ -6,7 +6,8 @@ r"""同事技能改动回流测试：collect 收集 -> apply 比对/采纳全链
 按文件路径加载，本仓 tools/release 不再有副本）。
 主要 Output：中文逐用例逐断言 PASS/FAIL 报告（====同事技能改动回流测试通过/失败====
 定界）；退出码全过 0、任一 FAIL 1。T3 采纳会对源仓库 hub 仓产生唯一写入，用例内
-git checkout 还原并把还原后状态打印进断言证据（测试不留痕）。
+git checkout 还原并把还原后状态打印进断言证据（测试不留痕）。T7 为 locate_top
+定位单测（临时目录假布局，不依赖真实仓库）。
 """
 
 import hashlib
@@ -23,10 +24,10 @@ from pathlib import Path
 # REPO_ROOT：本仓（技能工厂仓）根目录——apply 维护者侧工具仍在本仓发布链
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# COLLECT：同事改动收集脚本唯一事实源（hub 仓 aquilair-reflow 技能自带脚本，
+# COLLECT：同事改动收集脚本唯一事实源（hub 仓 plugins/ 布局 aquilair-reflow 技能自带脚本，
 # 由同事侧回流专家「归鸿」执行）；APPLY：被测 apply 脚本路径（子进程运行对象）
 COLLECT = Path(r"D:\documents\elitesland-workspace\aquilair-business-hub"
-               r"\plugins\business-hub\skills\aquilair-reflow\scripts"
+               r"\plugins\reflow-courier\skills\aquilair-reflow\scripts"
                r"\collect_skill_changes.py")
 APPLY = REPO_ROOT / "tools" / "release" / "apply_skill_changes.py"
 
@@ -37,13 +38,17 @@ HUB_COLLECT_MODULE = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(HUB_COLLECT_MODULE)
 # AQUILAIR_EXPERTS：Aquilair 分发专家清单（来自 hub 仓收集脚本）
 AQUILAIR_EXPERTS = HUB_COLLECT_MODULE.AQUILAIR_EXPERTS
+# APPLY_MODULE：importlib 按文件路径加载的 apply 脚本模块对象（locate_top 单测直接调用）
+_spec_apply = importlib.util.spec_from_file_location("release_apply_skill_changes", APPLY)
+APPLY_MODULE = importlib.util.module_from_spec(_spec_apply)
+_spec_apply.loader.exec_module(APPLY_MODULE)
 # DEFAULT_ROOT / HUB_REPO / T3_TARGET：apply 默认源仓库根、hub 仓、T3 模拟改动目标文件
 DEFAULT_ROOT = Path(r"D:\documents\elitesland-workspace")
 HUB_REPO = DEFAULT_ROOT / "aquilair-business-hub"
 T3_EXPERT, T3_REL = "fnb-inventory-analyst", "fnb-inventory-analysis/SKILL.md"
 T3_PAYLOAD_KEY = "payload/%s/skills/%s" % (T3_EXPERT, T3_REL)
 T3_MARKER = "p5 回流测试注释：同事改动模拟"
-T3_REPO_REL = "plugins/business-hub/skills/" + T3_REL
+T3_REPO_REL = "plugins/fnb-inventory-analyst/skills/" + T3_REL
 
 
 def _run(script: Path, *args: str, cwd: Path) -> tuple:
@@ -240,7 +245,31 @@ def case_t6(check, ctx: dict) -> None:
         check("报告无法定位节含 ghost-skill", "ghost-skill" in _report_text(Path(tmp) / "r.md"), "")
 
 
-# ===========四、报告与入口==========
+# ===========四、locate_top 定位单测（临时目录假布局，不依赖真实仓库）==========
+def case_t7(check, ctx: dict) -> None:
+    """T7 locate_top 定位单测：主本+两副本定位到主本；两处命中无主本原样多处命中。"""
+    with tempfile.TemporaryDirectory(prefix="p5-t7-") as tmp:
+        root = Path(tmp)  # 假源仓库根（目录名取 SOURCE_REPOS 里的仓名才进定位域）
+        forge = root / "aquilair-skill-forge"  # 假工厂仓：plugins/<插件>/skills
+        hub = root / "aquilair-business-hub"  # 假业务仓：plugins/<插件>/skills（三仓统一布局）
+        #   1. 主本 + 两副本：共享技能 aquilair-data-delivery 的真实形态——主本插件目录名
+        #      与技能名相同（aquilair-data-delivery 包），fnb 与 mfg 两个专家包内为同步副本
+        (hub / "plugins" / "aquilair-data-delivery" / "skills" / "aquilair-data-delivery").mkdir(parents=True)
+        (hub / "plugins" / "fnb-inventory-analyst" / "skills" / "aquilair-data-delivery").mkdir(parents=True)
+        (hub / "plugins" / "mfg-transfer-planner" / "skills" / "aquilair-data-delivery").mkdir(parents=True)
+        hits, shared = APPLY_MODULE.locate_top("aquilair-data-delivery", root)
+        check("主本+两副本定位到主本且共享标记为真",
+              len(hits) == 1 and hits[0].parent.parent.name == "aquilair-data-delivery" and shared,
+              str(hits))
+        #   2. 两处命中但无主本：两个所在插件目录名都不等于技能名，原样返回多处
+        (forge / "plugins" / "alpha-pack" / "skills" / "twin-skill").mkdir(parents=True)
+        (hub / "plugins" / "beta-pack" / "skills" / "twin-skill").mkdir(parents=True)
+        hits2, shared2 = APPLY_MODULE.locate_top("twin-skill", root)
+        check("两处命中无主本原样返回多处（不消解）",
+              len(hits2) == 2 and not shared2, str(hits2))
+
+
+# ===========五、报告与入口==========
 def main() -> int:
     """依次执行全部用例并输出中文报告。
 
@@ -249,7 +278,8 @@ def main() -> int:
     """
     cases = [("T1 真实收集结构断言", case_t1), ("T2 真实全链 dry-run 全一致", case_t2),
              ("T3 模拟同事改动比对与采纳还原", case_t3), ("T4 负路径：zip 缺 manifest", case_t4),
-             ("T5 负路径：指纹不符", case_t5), ("T6 负路径：未知技能名", case_t6)]
+             ("T5 负路径：指纹不符", case_t5), ("T6 负路径：未知技能名", case_t6),
+             ("T7 locate_top 主本定位与多处命中", case_t7)]
     failed, ctx = False, {}
     with tempfile.TemporaryDirectory(prefix="p5-collect-apply-") as base:
         ctx["base"] = Path(base)  # session 级临时目录：T1 收集的 zip 与 T2/T3 产物全程存活

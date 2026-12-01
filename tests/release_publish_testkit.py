@@ -37,7 +37,7 @@ RELEASE_RECORD = REPO_ROOT / "tools" / "release" / "release_record.py"
 PACK_SCRIPT = "plugins/ontology-forge/scripts/pack_workbuddy.py"
 PACK_MANIFEST = "plugins/ontology-forge/.codebuddy-plugin/plugin.json"
 # PACK_SCRIPT_MULTI：多包假打包脚本相对路径（hub 形态，与 hub 正式配置一致；
-# 假脚本按 parents[1] 定位 workbuddy/experts-src，必须位于仓内 tools/ 层级）
+# 假脚本按 parents[1] 定位仓库根并在根下子目录发现包，必须位于仓内 tools/ 层级）
 PACK_SCRIPT_MULTI = "tools/pack_workbuddy.py"
 # NOTE_V061：v0.6.1 默认版本节正文（多行列表，含加粗/反引号/链接各形态）
 NOTE_V061 = ("- 飞书发布联调版：**新增** release_publish 三个模块\n"

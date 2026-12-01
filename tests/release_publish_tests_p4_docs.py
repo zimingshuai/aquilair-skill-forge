@@ -142,7 +142,7 @@ def _base_install_cfg() -> dict:
         "note_heading_prefix": "更新说明（", "note_prefix": "①业务应用",
         "note_template": "<p>①业务应用——{notes}（见 3.1）</p>",
         "current_state_prefix": "现行形态（",
-        "packages_source": {"dir": "workbuddy/experts-src",
+        "packages_source": {"dir": ".",
                             "name_template": "{package_name}-{version_number}.zip",
                             "order": list(OLD_NAMES)},
     }
@@ -278,7 +278,7 @@ def case_t16(check) -> None:
     #   f. 显式 packages 形态 + profile_template 同样分流（B1 内容格模板与显式形态兼容）
     install_explicit = dict(install_cfg)
     del install_explicit["packages_source"]
-    install_explicit["packages"] = [{"manifest": f"workbuddy/experts-src/{name}/plugin.json",
+    install_explicit["packages"] = [{"manifest": f"{name}/.codebuddy-plugin/plugin.json",
                                      "package_name_template": f"{name}-{{version_number}}.zip"}
                                     for name in OLD_NAMES]
     packages_no_new = _source_packages(OLD_NAMES, NEW_VERSIONS, OLD_VERSIONS)

@@ -43,7 +43,9 @@ def _hub_config(changelog_doc: str, install_doc: str, notify_chat: str, label: s
     """构造 hub 多包目录发现形态的完整发布配置（e2e 专用 label 每轮带时间戳，指向验收靶副本）。
 
     P4 起夹具切 packages_source（目录发现）形态：包集合发布时从包目录发现，
-    新包接入只需把包目录放进 workbuddy/experts-src/，配置一字不改。
+    新包接入只需把包目录放进 plugins/，配置一字不改。dir="plugins" 表插件根目录
+    （贴真实业务仓布局）；non_package_dirs 登记插件根下不打 zip 的纯 ZCode 插件
+    目录（aquilair-data-delivery，对齐真实业务仓的登记项）。
 
     Args:
         changelog_doc: 版本记录验收靶地址。install_doc: 主文档验收靶地址。
@@ -65,12 +67,13 @@ def _hub_config(changelog_doc: str, install_doc: str, notify_chat: str, label: s
                     "note_template": "<p>①业务应用——{notes}（见 3.1）</p>",
                     "current_state_prefix": "现行形态（",
                     "attachment_group_heading": "业务应用包：",
-                    "packages_source": {"dir": "workbuddy/experts-src",
+                    "packages_source": {"dir": "plugins",
                                         "name_template": "{package_name}-{version_number}.zip",
+                                        "non_package_dirs": ["aquilair-data-delivery"],
                                         "order": [name for name, _, _, _ in HUB_PACKAGES]}},
         "artifacts": [{"type": "source_snapshot"},
                       {"type": "command", "command": ["{python}", "tools/pack_workbuddy.py", "--out", "{out_dir}"],
-                       "manifest": "workbuddy/experts-src/fnb-inventory-analyst/plugin.json"},
+                       "manifest": "plugins/fnb-inventory-analyst/.codebuddy-plugin/plugin.json"},
                       {"type": "diffstat"}],
         "notify": {"target_type": "chat", "target_id": notify_chat, "identity": "bot",
                    "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n"
@@ -80,28 +83,36 @@ def _hub_config(changelog_doc: str, install_doc: str, notify_chat: str, label: s
 
 
 def setup_hub_fixture(repo: Path, args, today: str) -> None:
-    """搭 hub 多包形态夹具仓：骨架 / 技能 / MCP / 知识快照 / 真实打包脚本 / 配置 / 基线标签。
+    """搭 hub 多包形态夹具仓：plugins/ 布局包目录（贴真实业务仓：插件根下每包一目录，
+    另有不打 zip 的纯 ZCode 插件登记 non_package_dirs）/ 技能实体 / MCP / 知识快照 /
+    真实打包脚本 / 配置 / 基线标签。
 
     Args:
         repo: 夹具工作仓库路径。args: 命令行参数（文档地址、通知群、hub 仓根）。
         today: 今日日期（CHANGELOG 基线节不用，发版节由 release_record 生成）。
     """
-    #   1. 四包骨架与技能实体、MCP 配置、知识快照（清单含 displayName/profession 供内容格模板渲染）
+    #   1. plugins/ 下四包目录（每包一个自包含目录，清单在 .codebuddy-plugin/）与包内
+    #      技能实体、MCP 配置、知识快照（清单含 displayName/profession 供内容格模板渲染）
     for index, (name, version, _, skills) in enumerate(HUB_PACKAGES):
-        _commit_file(repo, f"workbuddy/experts-src/{name}/plugin.json", json.dumps({
+        _commit_file(repo, f"plugins/{name}/.codebuddy-plugin/plugin.json", json.dumps({
             "name": name, "version": version, "expertType": "agent", "agentName": name,
             "avatar": "avatars/expert.jpg", "agents": [f"./agents/{name}.md"],
             "skills": [f"./skills/{skill}" for skill in skills],
             "displayName": {"en": f"Expert{index}", "zh": HUB_PERSONAS[name][0]},
             "profession": {"en": f"Profession{index}", "zh": HUB_PERSONAS[name][1]}},
             ensure_ascii=False), "chore: 包清单")
-        _commit_file(repo, f"workbuddy/experts-src/{name}/README.md", f"# {name}\n", "chore: 包 README")
-        _commit_file(repo, f"workbuddy/experts-src/{name}/agents/{name}.md", f"# {name} 人设\n", "chore: 人设")
-        _commit_file(repo, f"workbuddy/experts-src/{name}/avatars/expert.jpg", "", "chore: 头像")
-    for skill in ("skill-fnb-analysis", "skill-mfg-transfer", "skill-data-delivery"):
-        _commit_file(repo, f"plugins/business-hub/skills/{skill}/SKILL.md", f"# {skill}\n", "chore: 技能")
-        _commit_file(repo, f"plugins/business-hub/skills/{skill}/scripts/run.py", "print('ok')\n", "chore: 技能脚本")
-    _commit_file(repo, "plugins/business-hub/.mcp.json",
+        _commit_file(repo, f"plugins/{name}/README.md", f"# {name}\n", "chore: 包 README")
+        _commit_file(repo, f"plugins/{name}/agents/{name}.md", f"# {name} 人设\n", "chore: 人设")
+        _commit_file(repo, f"plugins/{name}/avatars/expert.jpg", "", "chore: 头像")
+        for skill in skills:  # 技能实体进各包 skills/（共享技能为各包内副本，对齐 plugins/ 布局）
+            _commit_file(repo, f"plugins/{name}/skills/{skill}/SKILL.md", f"# {skill}\n", "chore: 技能")
+            _commit_file(repo, f"plugins/{name}/skills/{skill}/scripts/run.py", "print('ok')\n", "chore: 技能脚本")
+    #   1b. plugins/ 下不打 zip 的纯 ZCode 插件最小目录（登记 non_package_dirs；对齐真实
+    #       业务仓形态：有 .zcode-plugin 清单、无 .codebuddy-plugin 专家清单）
+    _commit_file(repo, "plugins/aquilair-data-delivery/.zcode-plugin/plugin.json",
+                 json.dumps({"name": "aquilair-data-delivery", "version": "0.7.3",
+                             "skills": "./skills"}, ensure_ascii=False), "chore: 纯 ZCode 插件清单")
+    _commit_file(repo, ".mcp.json",
                  json.dumps({"mcpServers": {"aquilair-mcp-servers": {"url": "https://example.invalid/mcp"}}}),
                  "chore: MCP 配置")
     _commit_file(repo, "aquilair-knowledge/SNAPSHOT.md", "# 知识快照\n", "chore: 知识快照")
@@ -130,10 +141,10 @@ def run_hub_release(repo: Path, args) -> None:
         repo: hub 夹具工作仓库路径。args: 命令行参数。
     """
     today = date.today().isoformat()  # 发版日期（release_record 取当天）
-    fnb_manifest = json.loads((repo / "workbuddy/experts-src/fnb-inventory-analyst/plugin.json")
+    fnb_manifest = json.loads((repo / "plugins/fnb-inventory-analyst/.codebuddy-plugin/plugin.json")
                               .read_text(encoding="utf-8"))
     fnb_manifest["version"] = "1.3.1"  # 本次升版的包版本
-    _commit_file(repo, "workbuddy/experts-src/fnb-inventory-analyst/plugin.json",
+    _commit_file(repo, "plugins/fnb-inventory-analyst/.codebuddy-plugin/plugin.json",
                  json.dumps(fnb_manifest, ensure_ascii=False, indent=2), "chore: fnb 升 1.3.1")
     release_record = REPO_ROOT / "tools" / "release" / "release_record.py"  # 发版脚本路径
     code, out = _run_tool(repo, release_record, "--version", "v0.8.0", "--note", NOTE_HUB)

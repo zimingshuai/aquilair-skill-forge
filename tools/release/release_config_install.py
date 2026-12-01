@@ -3,14 +3,16 @@
 用途：承载 release_config 完整形态里 install 段的模式专属校验——三种安装包模式
 （单包默认形态、install.packages 显式清单形态、install.packages_source 目录发现
 形态）两两互斥；各模式结构逐项校验（显式清单每项 manifest 与命名模板、发现形态
-dir/name_template/order、profile 三键互斥与必填、可选 attachment_group_heading）；
-报错一律 ReleaseConfigError 中文指名。由 release_config._check_full_form 在通用
-键检查之后调用；本模块不解析 JSON、不做加载（见 release_config.py）。
+dir/name_template/order/non_package_dirs/legacy_before、profile 三键互斥与必填、
+可选 attachment_group_heading）；报错一律 ReleaseConfigError 中文指名。由
+release_config._check_full_form 在通用键检查之后调用；本模块不解析 JSON、不做
+加载（见 release_config.py）。
 
 主要 Input：install 配置对象（已过 _check_object 结构校验）与配置文件路径。
 主要 Output：None（全部通过时静默）；任何问题抛 ReleaseConfigError。
 """
 
+import re
 from pathlib import Path
 
 from release_config import ReleaseConfigError, _nonempty_str
@@ -21,7 +23,11 @@ INSTALL_MULTI_FORBIDDEN = ("package_name_template", "install_step_prefix")
 PACKAGE_ITEM_KEYS = {"manifest", "package_name_template"}
 # SOURCE_REQUIRED_KEYS / SOURCE_OPTIONAL_KEYS：packages_source 的必填与可选键
 SOURCE_REQUIRED_KEYS = {"dir", "name_template"}
-SOURCE_OPTIONAL_KEYS = {"order"}
+SOURCE_OPTIONAL_KEYS = {"order", "non_package_dirs", "legacy_before"}
+# LEGACY_REQUIRED_KEYS：legacy_before（旧布局迁移声明）的必填键全集（三键齐全、无未知键）
+LEGACY_REQUIRED_KEYS = {"tag", "dir", "manifest"}
+# LEGACY_TAG_PATTERN：legacy_before.tag 的合法形态（v 前缀 + x.y.z 发版标签）
+LEGACY_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+")
 # SOLO_FORBIDDEN_KEYS：单包模式下禁止出现的多包专属键（packages 已被分支条件排除）
 SOLO_FORBIDDEN_KEYS = ("packages_source", "attachment_group_heading", "profile_template")
 # PROFILE_LEAD_BODY：固定介绍两键（profile_template 存在时必须缺席，否则必填）
@@ -66,8 +72,43 @@ def _check_packages(packages, path: Path) -> list:
 
 
 # ===========二、多包目录发现形态校验===========
+def _check_legacy_before(legacy, path: Path) -> dict:
+    """校验 packages_source.legacy_before 旧布局迁移声明：tag/dir/manifest 三键齐全、
+    均为非空字符串、tag 为 v 前缀 x.y.z 形态、无未知键。
+
+    Args:
+        legacy: legacy_before 配置原始值。
+        path: 配置文件路径（报错消息前缀）。
+    Returns:
+        校验通过的迁移声明字典（原样）。
+    Raises:
+        ReleaseConfigError: 不是对象、缺任一键、含未知键、值为非法字符串或
+            tag 形态非法时抛出。
+    """
+    where = "install.packages_source.legacy_before"  # 报错用的配置路径段
+    if not isinstance(legacy, dict):
+        raise ReleaseConfigError(f"{path} 的 {where} 必须是 JSON 对象（实为 {type(legacy).__name__}）")
+    missing = sorted(LEGACY_REQUIRED_KEYS - set(legacy))
+    if missing:
+        raise ReleaseConfigError(f"{path} 的 {where} 缺少必填键：{'、'.join(missing)}")
+    unknown = sorted(set(legacy) - LEGACY_REQUIRED_KEYS)
+    if unknown:
+        raise ReleaseConfigError(
+            f"{path} 的 {where} 存在不属于迁移声明的键：{'、'.join(unknown)}"
+            f"（允许的键: {'、'.join(sorted(LEGACY_REQUIRED_KEYS))}）")
+    for key in ("dir", "manifest"):
+        _nonempty_str(legacy[key], f"{where}.{key}", path)
+    tag = _nonempty_str(legacy["tag"], f"{where}.tag", path)
+    if not LEGACY_TAG_PATTERN.fullmatch(tag):
+        raise ReleaseConfigError(
+            f"{path} 的 {where}.tag「{tag}」不是 v 前缀加 x.y.z 的发版标签形态"
+            f"（须匹配 {LEGACY_TAG_PATTERN.pattern}）")
+    return legacy
+
+
 def _check_packages_source(source, path: Path) -> dict:
-    """校验 install.packages_source 目录发现形态：dir/name_template 必填、order 可选。
+    """校验 install.packages_source 目录发现形态：dir/name_template 必填、order、
+    non_package_dirs 与 legacy_before 可选。
 
     Args:
         source: packages_source 配置原始值。
@@ -76,7 +117,9 @@ def _check_packages_source(source, path: Path) -> dict:
         校验通过的发现形态配置字典（原样）。
     Raises:
         ReleaseConfigError: 不是对象、缺必填键、含未知键、值非法、命名模板缺
-            {package_name} 或 {version_number}、order 不是非空无重复字符串数组时抛出。
+            {package_name} 或 {version_number}、order 或 non_package_dirs 不是
+            非重复字符串数组（项须为不以 . 开头、不含路径分隔符的非空目录名）、
+            legacy_before 迁移声明结构非法时抛出。
     """
     if not isinstance(source, dict):
         raise ReleaseConfigError(
@@ -107,6 +150,29 @@ def _check_packages_source(source, path: Path) -> dict:
                 raise ReleaseConfigError(
                     f"{path} 的 install.packages_source.order 存在重复项：{item}")
             seen.add(item)
+    if "non_package_dirs" in source:  # 可选键：登记不打包的目录名（无重复的字符串数组，可为空表）
+        dirs = source["non_package_dirs"]
+        if not isinstance(dirs, list):
+            raise ReleaseConfigError(
+                f"{path} 的 install.packages_source.non_package_dirs 必须是字符串数组"
+                f"（实为 {type(dirs).__name__}）")
+        seen: set = set()
+        for index, name in enumerate(dirs):
+            item = _nonempty_str(name, f"install.packages_source.non_package_dirs[{index}]", path)
+            if item.startswith("."):  # 隐藏目录由发现规则统一忽略，登记项不允许隐藏目录名
+                raise ReleaseConfigError(
+                    f"{path} 的 install.packages_source.non_package_dirs[{index}] "
+                    f"不得以 . 开头（隐藏目录由发现规则忽略，无需登记）：{item}")
+            if "/" in item or "\\" in item:  # 只收目录名，防把整条路径塞进来
+                raise ReleaseConfigError(
+                    f"{path} 的 install.packages_source.non_package_dirs[{index}] "
+                    f"必须是目录名，不得含路径分隔符：{item}")
+            if item in seen:
+                raise ReleaseConfigError(
+                    f"{path} 的 install.packages_source.non_package_dirs 存在重复项：{item}")
+            seen.add(item)
+    if "legacy_before" in source:  # 可选键：旧布局迁移声明（早于其 tag 的发版标签按旧布局解析）
+        _check_legacy_before(source["legacy_before"], path)
     return source
 
 

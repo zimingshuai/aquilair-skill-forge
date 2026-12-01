@@ -56,18 +56,18 @@ def _multi_config() -> dict:
                     "note_template": "<p>①业务应用——{notes}（见 3.1）</p>",
                     "current_state_prefix": "现行形态（",
                     "packages": [
-                        {"manifest": "workbuddy/experts-src/fnb-inventory-analyst/plugin.json",
+                        {"manifest": "fnb-inventory-analyst/.codebuddy-plugin/plugin.json",
                          "package_name_template": "fnb-inventory-analyst-{version_number}.zip"},
-                        {"manifest": "workbuddy/experts-src/mfg-transfer-planner/plugin.json",
+                        {"manifest": "mfg-transfer-planner/.codebuddy-plugin/plugin.json",
                          "package_name_template": "mfg-transfer-planner-{version_number}.zip"},
-                        {"manifest": "workbuddy/experts-src/launch-poc-advisor/plugin.json",
+                        {"manifest": "launch-poc-advisor/.codebuddy-plugin/plugin.json",
                          "package_name_template": "launch-poc-advisor-{version_number}.zip"},
-                        {"manifest": "workbuddy/experts-src/xgimi-supply-demand-balancer/plugin.json",
+                        {"manifest": "xgimi-supply-demand-balancer/.codebuddy-plugin/plugin.json",
                          "package_name_template": "xgimi-supply-demand-balancer-{version_number}.zip"},
                     ]},
         "artifacts": [{"type": "source_snapshot"},
                       {"type": "command", "command": ["{python}", PACK_SCRIPT_MULTI, "--out", "{out_dir}"],
-                       "manifest": "workbuddy/experts-src/fnb-inventory-analyst/plugin.json"},
+                       "manifest": "fnb-inventory-analyst/.codebuddy-plugin/plugin.json"},
                       {"type": "diffstat"}],
         "notify": {"target_type": "user", "target_id": "ou_test_placeholder", "identity": "user",
                    "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n{changelog_doc_url}"},
@@ -75,23 +75,24 @@ def _multi_config() -> dict:
 
 
 def _pack_script_multi(omit: str = "") -> str:
-    """生成多包假打包脚本源码（按各包清单 version 产 zip；omit 指名不产该包）。
+    """生成多包假打包脚本源码（新布局：遍历仓库根子目录按 .codebuddy-plugin 清单产 zip）。
 
     Args:
         omit: 不产出该包名（造「缺一」场景）；空串产全部四包。
     Returns:
         脚本源码文本。
     """
-    return ('"""测试用假多包打包脚本：按各包清单 version 产出安装包 zip。"""\n'
+    return ('"""测试用假多包打包脚本：按各包 .codebuddy-plugin 清单 version 产出安装包 zip。"""\n'
             'import argparse, json, sys\nfrom pathlib import Path\n\n\n'
             'def main() -> int:\n'
             '    parser = argparse.ArgumentParser(); parser.add_argument("--out", required=True)\n'
             '    args = parser.parse_args()\n'
-            '    src = Path(__file__).resolve().parents[1] / "workbuddy" / "experts-src"\n'
+            '    src = Path(__file__).resolve().parents[1]\n'
             '    for pkg_dir in sorted(src.iterdir()):\n'
-            '        if not pkg_dir.is_dir():\n'
+            '        manifest_path = pkg_dir / ".codebuddy-plugin" / "plugin.json"\n'
+            '        if not pkg_dir.is_dir() or not manifest_path.is_file():\n'
             '            continue\n'
-            '        manifest = json.loads((pkg_dir / "plugin.json").read_text(encoding="utf-8"))\n'
+            '        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))\n'
             f'        if manifest["name"] == {omit!r}:\n'
             '            continue\n'
             '        (Path(args.out) / (manifest["name"] + "-" + manifest["version"] + ".zip"))'
@@ -168,7 +169,7 @@ def _setup_multi_tags(env, omit: str = "") -> None:
     _commit_file(env.repo, PACK_SCRIPT_MULTI, _pack_script_multi(omit), "chore: 多包打包脚本")
     for pkg, ver in (("fnb-inventory-analyst", "1.3.1"), ("mfg-transfer-planner", "1.3.0"),
                      ("launch-poc-advisor", "1.3.0"), ("xgimi-supply-demand-balancer", "1.1.1")):
-        _commit_file(env.repo, f"workbuddy/experts-src/{pkg}/plugin.json",
+        _commit_file(env.repo, f"{pkg}/.codebuddy-plugin/plugin.json",
                      json.dumps({"name": pkg, "version": ver}, ensure_ascii=False), "chore: 包清单")
     changelog = "## v0.6.0（2026-01-01）｜发版 tag `v0.6.0`\n- 基线版本\n"
     _commit_file(env.repo, "CHANGELOG.md", changelog, "chore(release): v0.6.0")
