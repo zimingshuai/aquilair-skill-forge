@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-01.1（2026-12-01 09:40）｜1 commits
+- `1f9e7d8` refactor(release): 发布链 15 工具收进 tools/release/（pack_workbuddy 仓根定位 parents[2]、tests/README/双手册路径联动，断言零改动）＋回流收集脚本移交 hub 回流卡（测试 COLLECT 改指 hub 脚本 importlib 加载、T1 带 --out、新增桌面解析断言）
+> 要点：发布链收进 tools/release/（结构修复：ZCode 技能 scripts 联接不再混入产线工具与嵌套技能）＋回流收集脚本移交 hub 回流卡
+
 ## push/2026-11-30.5（2026-11-30 15:38）｜1 commits
 - `4c192fc` feat(reflow): 同事技能改动回流——同事端 collect_skill_changes.py（单文件纯标准库，读 installed_plugins 定位技能目录，打包 manifest+payload 发飞书，升级前收集的时序纪律）；用户端 apply_skill_changes.py（三仓按技能名定位、四态比对出报告与 diff、--adopt/--adopt-all-modified 采纳写入并给门禁建议，不碰 git）；测试真实环境全链（收集→一致报告→模拟改动→采纳→还原）26 断言
 > 要点：同事技能改动回流：collect/apply 双脚本 + 测试 + 主文档分发
