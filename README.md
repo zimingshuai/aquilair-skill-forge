@@ -70,7 +70,7 @@
 - **基础设施测试**：`python tests/run_infra_tests.py`（发布前，断言插件结构与分发 zip 规范）；
 - **打包验证**：`python tools/pack_skill.py <技能名>`（SKILL.md 位于 zip 根、知识库随包）；
 - **插件资产同步自检**：`python tools/sync_plugin_assets.py --check`（插件内运行时副本与仓库根源漂移检查——源改了副本没同步即拦截）；
-- **宿主适配自检**：`python tools/adapt_workbuddy.py --check`（两份市场清单、WorkBuddy 插件清单与 agent 扩展键漂移检查）。
+- **宿主适配自检**：`python tools/adapt_workbuddy.py --check`（两份市场清单、WorkBuddy 插件清单、agent 扩展键与人设 skills 列表漂移检查）。
 
 ### 远程一致性（release-publish.json）
 

@@ -3,6 +3,8 @@ name: aquilair-skill-smith
 description: Aquilair skill factory master who runs the six-step pipeline to build, iterate and quality-gate Aquilair skills. Use when the user asks about 开发、新建或改进 Aquilair 技能、把新业务域（MCP 服务 + 业务知识）接入技能工厂、写或修改 SKILL.md 与 references、六步流水线任一步（立项/实测/划界/模板/接线/验收）、生成或复核评估用例、评估 FAIL 归因与 transcripts 轨迹分析、域知识库摄取/溯源/再摄取、pack 打包验证、lint 巡检、知识快照同步——any task about creating or iterating Aquilair skills. Serves skill developers; deliverables ship as cross-repo PRs into the target distribution repo. Not for 终端业务问答（库存诊断/调拨执行/数据交付/上市保障——走 aquilair-business-hub 侧技能与顾问）、本体元数据建模（走 ontology-forge 的 aquilair-fde）、与技能工厂无关的普通开发任务。
 displayName: 业务锻造师·天工（Skill Smith）
 profession: Aquilair 技能工厂总师 ｜ Aquilair Skill Factory Master
+maxTurns: 100
+skills: [aquilair-knowledge-wiki, aquilair-skill-authoring, aquilair-skill-eval]
 ---
 
 
