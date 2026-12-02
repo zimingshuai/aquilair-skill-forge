@@ -22,8 +22,9 @@ plugins/aquilair-skill-forge/skills/aquilair-skill-authoring/references/lint.md 
   C10 业务技能 references 含出处标注（来源：/出处，新纪律渐进达标）
   C11 域知识库健康检查（aquilair-knowledge/sources/ 每域：编译层三件齐
       ——glossary/index/log，且编译层页面含出处标注；无来源页面即发现，代码判定）
-  C12 WorkBuddy 插件清单登记完整性（每个插件 skills 数组与该插件 skills/ 目录双向校验——
-      枚举型清单漏登记即装包缺技能；ZCode 清单按目录声明，无需登记）
+  C12 WorkBuddy 技能登记完整性（每个插件的 WorkBuddy 清单 skills 数组、清单 agents 登记的每个人设的
+      frontmatter skills 列表，都与该插件 skills/ 目录双向一致；清单 agents 数组与 agents/ 目录双向一致——
+      枚举型登记漏一项即装包缺技能、专家不挂载或专家卡不出；ZCode 清单按目录声明，无需登记）
   C13 规范合规（agentskills.io 开放规范，2026-11-03 上收为出厂标准）：
       name 精查（≤64 字符/无大写/无首尾连字符/无连续连字符——C1 只查与目录名一致）、
       description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射、
@@ -436,8 +437,51 @@ def check_plugin_structure(repo_root: Path, plugins: list[PluginManifests], issu
                     issues.append((LEVEL_ERROR, "C7", f"{host} 市场条目 {field}={entry.get(field)!r} 与插件清单 {plugin.zcode.get(field)!r} 不一致：{plugin.label}"))
 
 
+def _skill_dir_names(plugin: PluginManifests) -> set[str]:
+    """插件 skills/ 目录下的技能目录名集合（隐藏目录与文件不算技能）。"""
+    skills_dir = plugin.path / "skills"
+    return {entry.name for entry in skills_dir.iterdir() if entry.is_dir() and not entry.name.startswith(".")} if skills_dir.is_dir() else set()
+
+
+def _has_frontmatter(text: str) -> bool:
+    """判断 markdown 文本是否以 frontmatter 开头（人设文件的特征；README 等说明文档没有）。"""
+    return text.startswith("---")
+
+
+def _read_persona_skills(text: str) -> tuple[bool, set[str]]:
+    """读取 agent 人设 frontmatter 的 skills 列表（WorkBuddy 挂载技能声明）。
+
+    Args:
+        text: agent 人设全文。
+    Returns:
+        (是否声明 skills 键, 技能名集合)——兼容流式 `[a, b]` 与块式 `- a` 两种写法；
+        无 frontmatter、未闭合或无该键时为 (False, 空集)。
+    """
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False, set()
+    fm_close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if fm_close is None:
+        return False, set()
+    fm_lines = lines[1:fm_close]
+    for index, line in enumerate(fm_lines):
+        if not line.startswith("skills:"):
+            continue
+        value = line[len("skills:"):].strip()
+        if value.startswith("["):
+            return True, {part.strip().strip("'\"") for part in value.strip("[]").split(",") if part.strip()}
+        # block：块式列表的技能名（紧随其后的缩进 `- 名` 行）
+        block: set[str] = set()
+        for follow in fm_lines[index + 1:]:
+            if follow[:1] not in (" ", "\t") or not follow.strip().startswith("-"):
+                break
+            block.add(follow.strip()[1:].strip().strip("'\""))
+        return True, block
+    return False, set()
+
+
 def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[str, str, str]]) -> None:
-    """C12 WorkBuddy 插件清单登记巡检：skills 数组与该插件 skills/ 目录双向一致。
+    """C12 WorkBuddy 技能登记巡检：清单与人设的枚举型登记均与技能目录双向一致。
 
     Args:
         plugins: collect_plugins 返回的插件清单读取结果列表。
@@ -452,15 +496,39 @@ def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[st
         if not isinstance(skills, list):
             issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单 skills 须为数组：{plugin.label}"))
             continue
+        # actual：插件 skills/ 目录下的技能目录名（技能集合的唯一事实源）
+        actual = _skill_dir_names(plugin)
         # listed：清单登记的技能名（条目形如 ./skills/<技能名>，取路径末段）
         listed = {str(item).rstrip("/").split("/")[-1] for item in skills}
-        # actual：插件 skills/ 目录下的技能目录名（隐藏目录与文件不算技能）
-        skills_dir = plugin.path / "skills"
-        actual = {entry.name for entry in skills_dir.iterdir() if entry.is_dir() and not entry.name.startswith(".")} if skills_dir.is_dir() else set()
         for missing in sorted(actual - listed):
             issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单漏登记技能 {missing}（skills 为枚举型数组）：{plugin.label}"))
         for stale in sorted(listed - actual):
             issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单登记了不存在的技能 {stale}：{plugin.label}"))
+        #   人设登记：清单 agents 数组与 agents/ 目录双向一致（漏登记即专家卡不出）
+        agents = plugin.workbuddy.get("agents")
+        if not isinstance(agents, list):
+            issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单 agents 须为数组：{plugin.label}"))
+            continue
+        # listed_agents / present_agents：清单登记的人设文件与 agents/ 目录下实际存在的人设文件（相对插件目录；
+        # 只有带 frontmatter 的 .md 才算人设——README 等说明文档不算，本体仓 agents/ 下就有 README.md）
+        listed_agents = {str(item) for item in agents}
+        present_agents = {f"./agents/{path.name}" for path in sorted((plugin.path / "agents").glob("*.md")) if _has_frontmatter(path.read_text(encoding="utf-8"))}
+        for missing in sorted(present_agents - listed_agents):
+            issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单漏登记人设 {missing}（agents 为枚举型数组）：{plugin.label}"))
+        #   每个人设的 frontmatter skills 列表（WorkBuddy 挂载技能声明）须与技能目录双向一致
+        for agent_rel in sorted(present_agents | listed_agents):
+            agent_path = plugin.path / agent_rel
+            if not agent_path.is_file():
+                issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单登记的人设文件不存在：{agent_rel}（{plugin.label}）"))
+                continue
+            has_skills, persona_skills = _read_persona_skills(agent_path.read_text(encoding="utf-8"))
+            if not has_skills:
+                issues.append((LEVEL_ERROR, "C12", f"人设 {agent_rel} 缺 skills 列表（WorkBuddy 挂载技能声明，枚举型）：{plugin.label}"))
+                continue
+            for missing in sorted(actual - persona_skills):
+                issues.append((LEVEL_ERROR, "C12", f"人设 {agent_rel} 的 skills 列表漏登记技能 {missing}：{plugin.label}"))
+            for stale in sorted(persona_skills - actual):
+                issues.append((LEVEL_ERROR, "C12", f"人设 {agent_rel} 的 skills 列表登记了不存在的技能 {stale}：{plugin.label}"))
 
 
 def lint_repo(repo_root: Path) -> tuple[list[dict[str, list[tuple[str, str, str]]]], list[tuple[str, str, str]]]:

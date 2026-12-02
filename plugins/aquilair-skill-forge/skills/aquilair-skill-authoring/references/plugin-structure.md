@@ -83,4 +83,4 @@ agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`descri
 | `aquilair-business-hub` | `python tools/lint_skills.py`（末节自动带清单一致、资产同步与口径巡检）、`python tools/validate_cases.py`、`python tests/run_infra_tests.py` |
 | `aquilair-skill-forge`（本仓） | `python tools/sync_plugin_assets.py` → `python tools/sync_plugin_assets.py --check`、`python tools/adapt_workbuddy.py --check`（改了 ZCode 插件清单先去掉 `--check` 重新生成）、`python tools/lint_skills.py`、`python tests/run_infra_tests.py` |
 | `aquilair-ontology-forge` | `python plugins/aquilair-ontology-forge/scripts/check_dist.py` |
-| 其他目标仓 | `python tools/lint_skills.py`——C7 查分发结构、C12 查 WorkBuddy 清单登记 |
+| 其他目标仓 | `python tools/lint_skills.py`——C7 查分发结构、C12 查 WorkBuddy 技能登记（清单与人设） |

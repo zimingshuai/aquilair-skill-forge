@@ -30,7 +30,7 @@ python tools/lint_skills.py
 | C9 | MCP 服务双向一致（无未登记服务、无死服务）；跨仓描述性提及经仓库根 `.mcp-crossref.json` 豁免——该清单副本须在插件根（随插件同步），安装态巡检才生效 | 未登记 ERROR / 死服务 WARN |
 | C10 | 业务技能 references 含出处标注 | WARN（渐进达标） |
 | C11 | 域知识库健康（每域 glossary/index/log 三件齐 + 编译层含出处标注——无来源页面即发现） | WARN（渐进达标） |
-| C12 | WorkBuddy 插件清单登记完整性（每个插件的 `skills` 数组与该插件 `skills/` 目录双向一致——枚举型清单漏登记即装包缺技能；ZCode 清单按目录声明无需登记） | ERROR |
+| C12 | WorkBuddy 技能登记完整性：每个插件的 WorkBuddy 插件清单 `skills` 数组、清单 `agents` 登记的每个人设的 frontmatter `skills` 列表，都与该插件 `skills/` 目录双向一致；清单 `agents` 数组与 `agents/` 目录双向一致——枚举型登记漏一项即装包缺技能、专家不挂载或专家卡不出；ZCode 清单按目录声明无需登记 | ERROR |
 | C13 | 规范合规（agentskills.io）：name 精查（≤64/小写/无首尾与连续连字符）、description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射 | 前述违例 ERROR |
 | C13 | 技能内 evals 双件（evals.json + trigger-queries.json）齐、scripts/ 脚本有「可用脚本」入口与文件名提及（无孤儿脚本） | WARN（新建必配，存量渐进补齐） |
 
