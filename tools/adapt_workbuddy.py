@@ -17,8 +17,8 @@ homepage、license、keywords 的唯一事实源）。
   - 曾经的「仓库根锚点注入 SKILL.md」机制已删除——机器绝对路径不进版本库、宿主特定内容
     不污染宿主无关源文件。运行时工具链由 tools/sync_plugin_assets.py 以插件内副本承载，
     安装态在插件根 tools/、evals/ 下直接可用。
-  - 插件清单落在 plugins/skill-forge/ 而非仓库根：仓库根 .codebuddy-plugin/plugin.json 会被
-    tools/lint_skills.py 的 C12 按 business-hub 技能集校验，而 forge 元技能本就不进 CodeBuddy 清单。
+  - 插件清单落在 plugins/skill-forge/ 而非仓库根：仓库根只放市场清单、插件清单只在插件目录内
+    （两宿主各自的固定查找位置；仓库根出现 plugin.json 会被 tools/lint_skills.py 的 C7 判为层级错位）。
   - 两份市场清单的条目共用同一构造逻辑，宿主差异（strict、顶层字段）用参数区分；
     license / keywords / version / author / homepage 一律取插件 ZCode 清单，不设第二份常量；
     插件目录内出现 .claude-plugin/ 或 .codex-plugin/ 即守卫报错（防范围外清单回流）；

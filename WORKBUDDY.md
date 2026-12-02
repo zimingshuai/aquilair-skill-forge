@@ -13,8 +13,8 @@
 | agent 扩展键 | `agents/aquilair-skill-smith.md` frontmatter | 补 `displayName` / `profession`（WorkBuddy Expert 扩展键）；通用 `name` / `description` 键原样保留，两宿主共存 |
 | 适配脚本 | `tools/adapt_workbuddy.py` | 幂等生成清单与 agent 扩展键（**不再注入 SKILL.md**——早期版本的仓库根锚点机制已删除，机器绝对路径不进版本库、宿主特定内容不污染宿主无关源文件） |
 
-**为什么插件清单不在仓库根**：`tools/lint_skills.py` 的 C12 会把仓库根 `.codebuddy-plugin/plugin.json` 按
-business-hub 技能集双向校验，而 forge 元技能本就不进 CodeBuddy 清单——清单下沉到插件目录，lint 保持全绿。
+**为什么插件清单不在仓库根**：仓库根只放市场清单，插件清单只放在插件目录内——宿主按固定位置查找（ZCode 读仓库根 `marketplace.json`，
+WorkBuddy 读 `.codebuddy-plugin/marketplace.json`）；仓库根出现 `plugin.json` 会被巡检 C7 判为层级错位（结构规范见技能 `aquilair-skill-authoring` 的 `references/plugin-structure.md`）。
 
 ## 二、安装（本机已装）
 

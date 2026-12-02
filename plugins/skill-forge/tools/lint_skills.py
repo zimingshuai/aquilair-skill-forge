@@ -4,7 +4,7 @@
 主要 Output：控制台中文巡检报告（按技能列 PASS/WARN/FAIL）+ 进程退出码
 （存在 ERROR 返回 1，可挂 pre-commit / CI；仅 WARN 返回 0 不阻断）。
 
-机检十项（语义项——矛盾/过时/术语漂移——见本仓
+机检项（语义项——矛盾/过时/术语漂移——见本仓
 plugins/skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工巡检清单）：
   C1  frontmatter name 与目录名一致
   C2  description 含「Use when」触发句式与边界句（not for / 不属于）
@@ -12,7 +12,9 @@ plugins/skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工
   C4  SKILL.md 引用的 references/*.md 文件存在
   C5  references/ 下无孤儿文件（未被 SKILL.md 提及）
   C6  技能已进 README 技能清单（业务/元技能章节均可）
-  C7  业务技能已进 router 路由表
+  C7  插件分发结构（仓库根两宿主市场清单在位且可解析、仓库根不放插件清单、无范围外宿主清单目录
+      .claude-plugin 与 .codex-plugin、每个插件有 ZCode 插件清单、两宿主插件清单 name 与 version 同值、
+      市场条目 source 指向插件目录且 name 与 version 与插件清单一致）
   C8  业务技能有 evals/<技能名>/ 用例目录
   C9  MCP 服务双向一致（技能提及的服务在 .mcp.json；.mcp.json 无死服务）；
       跨仓描述性提及（提及≠依赖，如元文档描述目标仓连接器）经仓库根 .mcp-crossref.json
@@ -20,9 +22,8 @@ plugins/skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工
   C10 业务技能 references 含出处标注（来源：/出处，新纪律渐进达标）
   C11 域知识库健康检查（aquilair-knowledge/sources/ 每域：编译层三件齐
       ——glossary/index/log，且编译层页面含出处标注；无来源页面即发现，代码判定）
-  C12 枚举型宿主清单一致性（CodeBuddy skills 数组与 plugins/business-hub/skills/ 目录
-      双向校验——CodeBuddy 只随业务中枢分发；漏登记即装包缺技能；其余宿主清单目录扫描
-      自动收录，无需维护）
+  C12 WorkBuddy 插件清单登记完整性（每个插件 skills 数组与该插件 skills/ 目录双向校验——
+      枚举型清单漏登记即装包缺技能；ZCode 清单按目录声明，无需登记）
   C13 规范合规（agentskills.io 开放规范，2026-11-03 上收为出厂标准）：
       name 精查（≤64 字符/无大写/无首尾连字符/无连续连字符——C1 只查与目录名一致）、
       description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射、
@@ -35,6 +36,7 @@ plugins/skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工
 import json
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 # LEVEL_ERROR / LEVEL_WARN：问题级别——ERROR 阻断（退出码 1），WARN 仅提示
@@ -47,7 +49,7 @@ REF_PATTERN = re.compile(r"references/([\w.-]+\.md)")
 # SERVICE_PATTERN：技能文本中 MCP 服务名的提取正则——旧单体 data-service-*（历史文本）与
 # 统一网关 aquilair-mcp-servers（2026-11-05 起唯一服务名；同日停用 2026-10-22 迁移期
 # 旧名 aquilair-mcp 与 2026-11-03~11-05 双名过渡态）。不用 aquilair-* 通配，
-# 避免误匹配技能目录名（aquilair-skill-router 等）——后缀 (?:-[a-z0-9]+)* 贪婪匹配
+# 避免误匹配技能目录名（aquilair-skill-authoring 等）——后缀 (?:-[a-z0-9]+)* 贪婪匹配
 # 保证提取完整服务名而非截断前缀（兼容历史文本中的旧名）
 # （对齐 hub 仓 2026-11-05 收敛，双仓副本保持一致）。
 SERVICE_PATTERN = re.compile(r"data-service-[a-z0-9-]+|aquilair-mcp(?:-[a-z0-9]+)*")
@@ -67,6 +69,36 @@ SCRIPT_CLI_TRACES = ("argparse", "getopts", "click", "sys.argv")
 SCRIPT_MIN_LINES = 50
 # BACKTICK_PATTERN：README 中反引号技能名候选的提取正则
 BACKTICK_PATTERN = re.compile(r"`([a-z0-9][a-z0-9-]+)`")
+# ZCODE_MARKETPLACE_REL / WORKBUDDY_MARKETPLACE_REL：两宿主市场清单相对仓库根的路径
+# （ZCode 读仓库根 marketplace.json，WorkBuddy 读 .codebuddy-plugin/marketplace.json）
+ZCODE_MARKETPLACE_REL = Path("marketplace.json")
+WORKBUDDY_MARKETPLACE_REL = Path(".codebuddy-plugin") / "marketplace.json"
+# ZCODE_PLUGIN_MANIFEST_REL / WORKBUDDY_PLUGIN_MANIFEST_REL：两宿主插件清单相对插件目录的路径
+ZCODE_PLUGIN_MANIFEST_REL = Path(".zcode-plugin") / "plugin.json"
+WORKBUDDY_PLUGIN_MANIFEST_REL = Path(".codebuddy-plugin") / "plugin.json"
+# MARKET_SHARED_FIELDS：两宿主插件清单必须同值的字段（C7 比对项——其余字段文案可按宿主各写）
+MARKET_SHARED_FIELDS = ("name", "version")
+# FORBIDDEN_MANIFEST_DIRS：范围外宿主的清单目录名（适配范围仅 ZCode 与 WorkBuddy；仓库根与各插件目录内均不得出现）
+FORBIDDEN_MANIFEST_DIRS = (".claude-plugin", ".codex-plugin")
+
+
+@dataclass(frozen=True)
+class PluginManifests:
+    """一个插件的两宿主插件清单读取结果。
+
+    Input:
+        path: 插件目录路径。
+        label: 展示标签（报错定位用，如 plugins/skill-forge 或「插件根」）。
+        zcode: ZCode 插件清单字典；缺失或不可解析为 None。
+        workbuddy: WorkBuddy 插件清单字典；无该清单（只进 ZCode 市场）或不可解析为 None。
+    Return:
+        无（纯数据载体，供 C7 / C12 巡检函数消费）。
+    """
+
+    path: Path        # 插件目录路径
+    label: str        # 展示标签（报错定位用）
+    zcode: dict | None = None       # ZCode 插件清单；缺失或不可解析为 None
+    workbuddy: dict | None = None   # WorkBuddy 插件清单；不存在或不可解析为 None
 
 
 def parse_frontmatter(skill_text: str) -> dict[str, str]:
@@ -155,7 +187,6 @@ def lint_skill(
     skill_dir: Path,
     skill_text: str,
     is_business: bool,
-    router_text: str,
     mcp_services: set[str],
     evals_dir: Path,
     crossref_services: set[str] | None = None,
@@ -166,8 +197,7 @@ def lint_skill(
         skill_name: 技能名（skills/ 下目录名）。
         skill_dir: 技能目录路径。
         skill_text: SKILL.md 全文。
-        is_business: 是否业务技能（元技能豁免 C7/C8/C10）。
-        router_text: router 技能 SKILL.md 全文（路由表检查用）。
+        is_business: 是否业务技能（元技能豁免 C8/C10）。
         crossref_services: .mcp-crossref.json 登记的跨仓描述性提及服务名（提及≠依赖，豁免 C9 登记）。
         mcp_services: .mcp.json 中登记的服务名集合。
         evals_dir: 仓库 evals 目录路径。
@@ -205,13 +235,10 @@ def lint_skill(
             if ref_file.name not in skill_text:
                 issues.append((LEVEL_WARN, "C5", f"references/{ref_file.name} 未被 SKILL.md 提及（孤儿文件，按需加载入口缺失）"))
     if is_business:
-        #   6. C7 router 路由表：业务技能必须在路由表中占一行
-        if skill_name not in router_text:
-            issues.append((LEVEL_ERROR, "C7", "未进 aquilair-skill-router 路由表"))
-        #   7. C8 evals 用例目录：业务技能必须有四类题型用例
+        #   6. C8 evals 用例目录：业务技能必须有四类题型用例
         if not (evals_dir / skill_name).is_dir():
             issues.append((LEVEL_ERROR, "C8", f"缺 evals/{skill_name}/ 用例目录"))
-        #   8. C10 出处标注：references 至少有一处来源/出处标注（溯源纪律渐进达标）
+        #   7. C10 出处标注：references 至少有一处来源/出处标注（溯源纪律渐进达标）
         has_source_note = False
         has_reference_files = references_dir.is_dir() and any(references_dir.glob("*.md"))
         if references_dir.is_dir():
@@ -222,13 +249,13 @@ def lint_skill(
                     break
         if has_reference_files and not has_source_note:
             issues.append((LEVEL_WARN, "C10", "references 无任何出处标注（格式见 aquilair-knowledge/sources/README.md）"))
-    #   9. C9 MCP 服务：技能提及的服务必须在 .mcp.json 登记（.mcp-crossref.json 登记的跨仓
+    #   8. C9 MCP 服务：技能提及的服务必须在 .mcp.json 登记（.mcp-crossref.json 登记的跨仓
     #      描述性提及豁免——元文档描述目标仓连接器属「提及≠依赖」场景；死豁免条目由仓库级检查兜底）
     crossref = crossref_services or set()
     for service in sorted(set(SERVICE_PATTERN.findall(skill_text))):
         if service not in mcp_services and service not in crossref:
             issues.append((LEVEL_ERROR, "C9", f"提及的 MCP 服务 {service} 未在 .mcp.json 登记"))
-    #  10. C13 规范合规（agentskills.io 开放规范，2026-11-03 上收）——frontmatter 字段精查
+    #   9. C13 规范合规（agentskills.io 开放规范，2026-11-03 上收）——frontmatter 字段精查
     fm_name = frontmatter.get("name", "")
     if len(fm_name) > NAME_MAX_LEN:
         issues.append((LEVEL_ERROR, "C13", f"frontmatter name {len(fm_name)} 字符，超规范上限 {NAME_MAX_LEN}（agentskills.io）"))
@@ -250,12 +277,12 @@ def lint_skill(
     meta_present, meta_has_non_string = scan_frontmatter_metadata(skill_text)
     if meta_present and meta_has_non_string:
         issues.append((LEVEL_ERROR, "C13", "metadata 提供但非 string→string 映射（子值须全为字符串）"))
-    #  11. C13 技能内 evals 双件（agentskills.io 标准格式，随技能目录分发；新建必配，存量渐进补齐）
+    #  10. C13 技能内 evals 双件（agentskills.io 标准格式，随技能目录分发；新建必配，存量渐进补齐）
     if not (skill_dir / "evals" / "evals.json").is_file():
         issues.append((LEVEL_WARN, "C13", "缺技能内 evals/evals.json（agentskills.io 标准格式，新建技能必配，存量渐进补齐）"))
     if not (skill_dir / "evals" / "trigger-queries.json").is_file():
         issues.append((LEVEL_WARN, "C13", "缺技能内 evals/trigger-queries.json（触发用例集，新建技能必配，存量渐进补齐）"))
-    #  12. C13 孤儿脚本：scripts/ 下可执行脚本须有「可用脚本」入口节且逐文件被 SKILL.md 提及
+    #  11. C13 孤儿脚本：scripts/ 下可执行脚本须有「可用脚本」入口节且逐文件被 SKILL.md 提及
     scripts_dir = skill_dir / "scripts"
     if scripts_dir.is_dir():
         script_files = sorted(p for p in scripts_dir.iterdir() if p.suffix in (".py", ".sh"))
@@ -266,7 +293,7 @@ def lint_skill(
                 issues.append((LEVEL_WARN, "C13", f"scripts/{script_file.name} 未被 SKILL.md 提及（孤儿脚本）"))
             if script_file.suffix != ".py":
                 continue
-            #   13. C13 脚本 agent-friendly 机检（agentskills.io using-scripts 设计九条之可机检两条）
+            #  12. C13 脚本 agent-friendly 机检（agentskills.io using-scripts 设计九条之可机检两条）
             # code_lines：剔除 # 注释行后的代码行（注释行的 input( 示例不算实调）
             code_lines = [ln for ln in script_file.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#")]
             if any(SCRIPT_INPUT_PATTERN.search(ln) for ln in code_lines):
@@ -277,6 +304,165 @@ def lint_skill(
 
 
 # ===========一、仓库级巡检==========
+def _load_manifest(path: Path, label: str, issues: list[tuple[str, str, str]]) -> dict | None:
+    """读取并解析一份 JSON 清单，缺失或不可解析时记 C7 ERROR 并返回 None。
+
+    Args:
+        path: 清单文件路径。
+        label: 展示标签（报错定位用）。
+        issues: 仓库级问题列表（就地追加）。
+    Returns:
+        清单字典；缺失、不可解析或顶层不是对象时为 None。
+    """
+    if not path.is_file():
+        issues.append((LEVEL_ERROR, "C7", f"{label} 缺失：{path.name}"))
+        return None
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        issues.append((LEVEL_ERROR, "C7", f"{label} JSON 解析失败：{exc}"))
+        return None
+    if not isinstance(manifest, dict):
+        issues.append((LEVEL_ERROR, "C7", f"{label} 顶层须为 JSON 对象"))
+        return None
+    return manifest
+
+
+def _check_shared_fields(plugin: PluginManifests, issues: list[tuple[str, str, str]]) -> None:
+    """比对一个插件两宿主清单的共有字段是否同值（任一清单缺失或不可解析时跳过）。"""
+    if plugin.zcode is None or plugin.workbuddy is None:
+        return
+    for field in MARKET_SHARED_FIELDS:
+        if field not in plugin.zcode:
+            issues.append((LEVEL_ERROR, "C7", f"ZCode 插件清单缺字段 {field}：{plugin.label}"))
+        elif plugin.zcode[field] != plugin.workbuddy.get(field):
+            issues.append((LEVEL_ERROR, "C7", f"两宿主插件清单 {field} 不同值：{plugin.label}"))
+
+
+def collect_plugins(repo_root: Path, issues: list[tuple[str, str, str]]) -> list[PluginManifests]:
+    """发现插件目录并读取各自的两宿主插件清单。
+
+    Args:
+        repo_root: 仓库根目录路径（插件安装态为插件根目录）。
+        issues: 仓库级问题列表（ZCode 清单缺失或不可解析时就地记 C7 ERROR）。
+    Returns:
+        插件清单读取结果列表——仓库态为 plugins/ 下含 ZCode 插件清单的子目录（按目录名排序），
+        插件安装态（根目录自带 ZCode 插件清单）为根目录本身；均无时为空列表。
+    """
+    plugins: list[PluginManifests] = []
+    plugins_dir = repo_root / "plugins"
+    # candidates：待读取的 (插件目录, 展示标签)——仓库态取 plugins/ 下含 ZCode 清单的子目录，否则看根目录自身
+    candidates: list[tuple[Path, str]] = [
+        (plugin_dir, f"plugins/{plugin_dir.name}")
+        for plugin_dir in sorted(plugins_dir.iterdir())
+        if plugin_dir.is_dir() and (plugin_dir / ZCODE_PLUGIN_MANIFEST_REL).is_file()
+    ] if plugins_dir.is_dir() else []
+    if not candidates and (repo_root / ZCODE_PLUGIN_MANIFEST_REL).is_file():
+        candidates = [(repo_root, "插件根")]
+    for plugin_dir, label in candidates:
+        # workbuddy_path：WorkBuddy 插件清单路径（只进 ZCode 市场的插件没有这份清单）
+        workbuddy_path = plugin_dir / WORKBUDDY_PLUGIN_MANIFEST_REL
+        plugins.append(PluginManifests(
+            path=plugin_dir,
+            label=label,
+            zcode=_load_manifest(plugin_dir / ZCODE_PLUGIN_MANIFEST_REL, f"ZCode 插件清单（{label}）", issues),
+            workbuddy=_load_manifest(workbuddy_path, f"WorkBuddy 插件清单（{label}）", issues) if workbuddy_path.is_file() else None,
+        ))
+    return plugins
+
+
+def check_plugin_structure(repo_root: Path, plugins: list[PluginManifests], issues: list[tuple[str, str, str]]) -> None:
+    """C7 插件分发结构巡检：清单位置、范围外清单目录、两宿主同值字段、市场条目指向。
+
+    Args:
+        repo_root: 仓库根目录路径（插件安装态为插件根目录）。
+        plugins: collect_plugins 返回的插件清单读取结果列表。
+        issues: 仓库级问题列表（就地追加）。
+    Returns:
+        None。
+    """
+    # repo_mode：仓库态（插件在 plugins/ 下）还是插件安装态（根目录即插件）——市场清单与根层级规则只对仓库态生效
+    repo_mode = (repo_root / "plugins").is_dir()
+    #   1. 未发现任何插件清单
+    if not plugins:
+        issues.append((LEVEL_ERROR, "C7", "未发现任何插件清单（plugins/*/.zcode-plugin/plugin.json 或插件根 .zcode-plugin/plugin.json）"))
+    #   2. 范围外宿主清单目录：仓库根与各插件目录内均不得出现
+    for base in [repo_root] + [plugin.path for plugin in plugins]:
+        for dir_name in FORBIDDEN_MANIFEST_DIRS:
+            if (base / dir_name).exists():
+                issues.append((LEVEL_ERROR, "C7", f"{dir_name}/ 属范围外宿主清单目录（适配范围仅 ZCode 与 WorkBuddy）：{base}"))
+    #   3. 逐插件比对两宿主清单共有字段
+    for plugin in plugins:
+        _check_shared_fields(plugin, issues)
+    if not repo_mode:
+        return
+    #   4. 仓库根不得有插件清单（仓库根只放市场清单）
+    for rel in (ZCODE_PLUGIN_MANIFEST_REL, WORKBUDDY_PLUGIN_MANIFEST_REL):
+        if (repo_root / rel).is_file():
+            issues.append((LEVEL_ERROR, "C7", f"仓库根不得放插件清单（仓库根只放市场清单）：{rel.as_posix()}"))
+    #   5. 两宿主市场清单在位且可解析
+    markets: list[tuple[str, dict]] = []
+    for host, rel in (("ZCode", ZCODE_MARKETPLACE_REL), ("WorkBuddy", WORKBUDDY_MARKETPLACE_REL)):
+        manifest = _load_manifest(repo_root / rel, f"{host} 市场清单", issues)
+        if manifest is not None:
+            markets.append((host, manifest))
+    #   6. 市场条目：source 指向插件目录，name 与 version 与插件 ZCode 清单一致
+    # plugin_by_path：插件目录解析路径 -> 插件读取结果（市场条目 source 按解析后路径定位插件）
+    plugin_by_path = {plugin.path.resolve(): plugin for plugin in plugins}
+    for host, manifest in markets:
+        entries = manifest.get("plugins")
+        if not isinstance(entries, list):
+            issues.append((LEVEL_ERROR, "C7", f"{host} 市场清单 plugins 须为数组"))
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                issues.append((LEVEL_ERROR, "C7", f"{host} 市场清单条目须为对象"))
+                continue
+            # entry_name：条目插件名（报错定位用）
+            entry_name = entry.get("name", "<缺 name>")
+            source = entry.get("source")
+            if not isinstance(source, str) or not source.startswith("."):
+                issues.append((LEVEL_ERROR, "C7", f"{host} 市场条目 {entry_name} 的 source 须为仓库内相对路径（形如 ./plugins/<目录>）"))
+                continue
+            # plugin：source 相对仓库根解析到的目录所对应的插件（不是插件目录即为悬空条目）
+            plugin = plugin_by_path.get((repo_root / source).resolve())
+            if plugin is None:
+                issues.append((LEVEL_ERROR, "C7", f"{host} 市场条目 {entry_name} 的 source 未指向插件目录（须为含 .zcode-plugin/plugin.json 的目录）：{source}"))
+                continue
+            if plugin.zcode is None:
+                continue
+            for field in MARKET_SHARED_FIELDS:
+                if entry.get(field) != plugin.zcode.get(field):
+                    issues.append((LEVEL_ERROR, "C7", f"{host} 市场条目 {field}={entry.get(field)!r} 与插件清单 {plugin.zcode.get(field)!r} 不一致：{plugin.label}"))
+
+
+def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[str, str, str]]) -> None:
+    """C12 WorkBuddy 插件清单登记巡检：skills 数组与该插件 skills/ 目录双向一致。
+
+    Args:
+        plugins: collect_plugins 返回的插件清单读取结果列表。
+        issues: 仓库级问题列表（就地追加）。
+    Returns:
+        None。
+    """
+    for plugin in plugins:
+        if plugin.workbuddy is None:
+            continue  # 只进 ZCode 市场的插件无 WorkBuddy 清单，C12 不适用
+        skills = plugin.workbuddy.get("skills")
+        if not isinstance(skills, list):
+            issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单 skills 须为数组：{plugin.label}"))
+            continue
+        # listed：清单登记的技能名（条目形如 ./skills/<技能名>，取路径末段）
+        listed = {str(item).rstrip("/").split("/")[-1] for item in skills}
+        # actual：插件 skills/ 目录下的技能目录名（隐藏目录与文件不算技能）
+        skills_dir = plugin.path / "skills"
+        actual = {entry.name for entry in skills_dir.iterdir() if entry.is_dir() and not entry.name.startswith(".")} if skills_dir.is_dir() else set()
+        for missing in sorted(actual - listed):
+            issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单漏登记技能 {missing}（skills 为枚举型数组）：{plugin.label}"))
+        for stale in sorted(listed - actual):
+            issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单登记了不存在的技能 {stale}：{plugin.label}"))
+
+
 def lint_repo(repo_root: Path) -> tuple[list[dict[str, list[tuple[str, str, str]]]], list[tuple[str, str, str]]]:
     """巡检整个仓库：清点技能资产，逐技能执行机检，并做仓库级一致性检查。
 
@@ -304,10 +490,6 @@ def lint_repo(repo_root: Path) -> tuple[list[dict[str, list[tuple[str, str, str]
     else:
         # 插件态插件根无 README：本插件技能均为元技能，全量按元技能分类，C6 无事实源自然跳过、豁免项照走
         business, meta = set(), set(known_skills)
-    # router_skill_dir / router_text：路由表技能全文（C7 对照物）。router 随 hub 仓库分发，
-    # 本仓缺失时置空——本仓技能均为元技能（豁免 C7），空串不产生误报
-    router_skill_dir = skill_dirs.get("aquilair-skill-router")
-    router_text = (router_skill_dir / "SKILL.md").read_text(encoding="utf-8") if router_skill_dir else ""
     # mcp_services：扫全部插件目录 .mcp.json 收集登记服务（本仓库无 MCP 时集合为空，C9 自然跳过）
     mcp_services = set()
     for mcp_path in sorted((repo_root / "plugins").glob("*/.mcp.json")):
@@ -333,7 +515,7 @@ def lint_repo(repo_root: Path) -> tuple[list[dict[str, list[tuple[str, str, str]
             per_skill.append({skill_name: [(LEVEL_ERROR, "C0", "目录缺 SKILL.md，不是合法技能资产")]})
             continue
         is_business = skill_name in business
-        issues = lint_skill(skill_name, skill_dir, skill_file.read_text(encoding="utf-8"), is_business, router_text, mcp_services, evals_dir, crossref_services)
+        issues = lint_skill(skill_name, skill_dir, skill_file.read_text(encoding="utf-8"), is_business, mcp_services, evals_dir, crossref_services)
         if skill_name not in business and skill_name not in meta:
             issues.append((LEVEL_ERROR, "C6", "未进 README 技能清单（业务技能或元技能章节）"))
         per_skill.append({skill_name: issues})
@@ -363,26 +545,11 @@ def lint_repo(repo_root: Path) -> tuple[list[dict[str, list[tuple[str, str, str]
                     content = page_path.read_text(encoding="utf-8")
                     if "来源：" not in content and "出处" not in content:
                         repo_issues.append((LEVEL_WARN, "C11", f"域 {domain} 编译层 {page} 无出处标注"))
-    #   5. C12 枚举型宿主清单一致性：CodeBuddy 数组与 business-hub 技能目录双向校验
-    # （多数宿主清单目录扫描自动收录无需维护；CodeBuddy 为枚举数组且只随业务中枢分发，
-    #   校验范围是 hub 技能集而非全仓技能——forge 元技能本就不该进 CodeBuddy 清单）
-    codebuddy_manifest = repo_root / ".codebuddy-plugin" / "plugin.json"
-    if codebuddy_manifest.is_file():
-        try:
-            manifest = json.loads(codebuddy_manifest.read_text(encoding="utf-8"))
-            # hub_skills：business-hub 插件的技能名集合（C12 校验范围）；目录不存在
-            # （forge 单插件仓 / 插件安装态）时无事实源，C12 整体跳过不误报
-            hub_skills_dir = repo_root / "plugins" / "business-hub" / "skills"
-            if hub_skills_dir.is_dir():
-                hub_skills = {d.name for d in hub_skills_dir.iterdir() if d.is_dir()}
-                # listed：清单 skills 数组登记的技能名集合（形如 "./plugins/business-hub/skills/<name>"）
-                listed = {entry.rstrip("/").split("/")[-1] for entry in manifest.get("skills", [])}
-                for missing in sorted(hub_skills - listed):
-                    repo_issues.append((LEVEL_ERROR, "C12", f"CodeBuddy 清单漏登记技能 {missing}（枚举型，须手动/同步加行）"))
-                for stale in sorted(listed - hub_skills):
-                    repo_issues.append((LEVEL_ERROR, "C12", f"CodeBuddy 清单登记了 hub 不存在的技能 {stale}"))
-        except (json.JSONDecodeError, TypeError):
-            repo_issues.append((LEVEL_ERROR, "C12", "CodeBuddy 清单 JSON 解析失败"))
+    #   5. C7 / C12 插件分发结构巡检：清单位置、范围外清单目录、两宿主同值字段、市场条目指向、WorkBuddy skills 登记
+    # plugins：各插件两宿主清单的读取结果（仓库态取 plugins/*，插件安装态取根目录）
+    plugins = collect_plugins(repo_root, repo_issues)
+    check_plugin_structure(repo_root, plugins, repo_issues)
+    check_workbuddy_skills(plugins, repo_issues)
     return per_skill, repo_issues
 
 

@@ -290,8 +290,8 @@ ENTRY_MATCHED_FIELDS = (
     "name", "source", "displayName", "displayName_i18n", "description", "description_i18n",
     "version", "author", "homepage", "repository", "category", "tags",
 )
-# FORBIDDEN_ROOT_DIRS：仓库根不得存在的范围外清单目录（市场清单已落位根 marketplace.json）
-FORBIDDEN_ROOT_DIRS = (".claude-plugin",)
+# FORBIDDEN_ROOT_DIRS：仓库根不得存在的范围外清单目录（适配范围仅 ZCode 与 WorkBuddy；仓库根只放市场清单）
+FORBIDDEN_ROOT_DIRS = (".claude-plugin", ".codex-plugin")
 # FORBIDDEN_PLUGIN_DIRS：插件目录内不得存在的范围外清单目录（插件清单只留 .zcode-plugin 与 .codebuddy-plugin）
 FORBIDDEN_PLUGIN_DIRS = (".claude-plugin", ".codex-plugin")
 # PLUGIN_SHARED_FIELDS：同一插件的两宿主插件清单必须相等的字段（WorkBuddy 清单由 ZCode 清单生成，两侧分别手改即漂移）
