@@ -3,7 +3,7 @@
 用途：发版同步飞书的 command 工件调用本脚本，在标签快照内直接构建
 WorkBuddy 安装包 zip——zip 根目录为 aquilair-skill-forge/，内容为
 plugins/skill-forge/ 整目录（.codebuddy-plugin 清单 / agents 人设 /
-avatars 头像 / skills 技能 / tools 工具链 / evals 评估协议，四平台清单
+avatars 头像 / skills 技能 / tools 工具链 / evals 评估协议，两宿主清单
 随包），与 my-experts 市场装配形态一致。
 主要 Input：--out 输出目录（必填；zip 写入其中，文件名取清单版本）。
 主要 Output：<out>/aquilair-skill-forge-<version>.zip（deflate、正斜杠路径、
