@@ -29,11 +29,11 @@
 
 ### Agent 人设（随插件分发，面向技能开发者）
 
-- ⚒️ `agents/aquilair-skill-smith.md`：业务锻造师「天工」——技能工厂总师人设，编排六步流水线、域知识供料、评估归因与工具链验收；只产草稿与报告，发布权威在开发者。跨宿主接入方式参照 [hub 仓库 agents/README.md](https://code.elitescloud.com/el-aquilair/business-hub)（frontmatter 字段映射通用）。
+- ⚒️ `agents/aquilair-skill-smith.md`：业务锻造师「天工」——技能工厂总师人设，编排六步流水线、域知识供料、评估归因与工具链验收；只产草稿与报告，发布权威在开发者。跨宿主接入方式参照 [hub 仓库](https://code.elitescloud.com/el-aquilair/business-hub) README「人设与宿主接入」一节（frontmatter 字段映射通用）。
 
 ### 业务技能（不在本仓库）
 
-终端业务技能（fnb 库存诊断 / mfg 多工厂调拨 / data-delivery 数据交付 / skill-router 路由）在 aquilair-business-hub 仓库分发；接线指引见 authoring 第五步。
+终端业务技能（fnb 库存诊断 / mfg 多工厂调拨 / launch 上市保障 / xgimi 供需平衡 / data-delivery 数据交付）在 aquilair-business-hub 仓库分发；接线指引见 authoring 第五步。
 
 ## 快速开始
 

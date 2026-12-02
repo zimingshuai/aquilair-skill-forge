@@ -25,16 +25,16 @@ python tools/lint_skills.py
 | C4 | SKILL.md 引用的 references/*.md 存在 | ERROR |
 | C5 | references/ 无孤儿文件（未被 SKILL.md 提及） | WARN |
 | C6 | 技能已进 README 技能清单 | ERROR |
-| C7 | 业务技能已进 router 路由表 | ERROR |
+| C7 | 插件分发结构（仓库根两宿主市场清单在位且可解析、仓库根不放插件清单、无 `.claude-plugin/` 与 `.codex-plugin/`、每个插件有 ZCode 插件清单、两宿主插件清单 `name`/`version` 同值、市场条目 `source` 指向插件目录且 `name`/`version` 与插件清单一致；规格见 [`plugin-structure.md`](plugin-structure.md)） | ERROR |
 | C8 | 业务技能有 evals/ 用例目录 | ERROR |
-| C9 | MCP 服务双向一致（无未登记服务、无死服务） | 未登记 ERROR / 死服务 WARN |
+| C9 | MCP 服务双向一致（无未登记服务、无死服务）；跨仓描述性提及经仓库根 `.mcp-crossref.json` 豁免——该清单副本须在插件根（随插件同步），安装态巡检才生效 | 未登记 ERROR / 死服务 WARN |
 | C10 | 业务技能 references 含出处标注 | WARN（渐进达标） |
 | C11 | 域知识库健康（每域 glossary/index/log 三件齐 + 编译层含出处标注——无来源页面即发现） | WARN（渐进达标） |
-| C12 | 枚举型宿主清单一致性（CodeBuddy skills 数组 vs `plugins/business-hub/skills/` 目录双向；其余宿主目录扫描无需维护） | ERROR |
+| C12 | WorkBuddy 插件清单登记完整性（每个插件的 `skills` 数组与该插件 `skills/` 目录双向一致——枚举型清单漏登记即装包缺技能；ZCode 清单按目录声明无需登记） | ERROR |
 | C13 | 规范合规（agentskills.io）：name 精查（≤64/小写/无首尾与连续连字符）、description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射 | 前述违例 ERROR |
 | C13 | 技能内 evals 双件（evals.json + trigger-queries.json）齐、scripts/ 脚本有「可用脚本」入口与文件名提及（无孤儿脚本） | WARN（新建必配，存量渐进补齐） |
 
-元技能豁免 C7/C8/C10（不进路由表、不进评估、无业务口径）；C13 对元技能同样生效（2026-11-03 上收 agentskills.io 规范为出厂标准）。
+C7/C12 是仓库级检查，对整个仓库执行一次（业务技能与元技能所在插件一并查）；逐技能检查里元技能豁免 C8/C10（不进评估用例目录、无业务口径）；C13 对元技能同样生效（2026-11-03 上收 agentskills.io 规范为出厂标准）。
 
 ## 三、人工巡检清单（语义项，机检不可替代）
 
@@ -46,7 +46,7 @@ LLM 读全部技能资产后逐项判定，**只出报告与修复建议，改�
 | 2 | 过时论断 | MCP 服务变更后 references 的参数说明、KPI 口径、`.meta-cache` 过期 | 对照最新 `get_meta_*` 元数据复核已标注出处的口径条目 |
 | 3 | 孤儿内容 | references 文件内的死段落（整节内容已无入口场景） | 通读判断；文件级孤儿机检 C5 已覆盖 |
 | 4 | 被提及但无实体 | SKILL.md 承诺的章节/流程对方技能没有 | 按引用逐一跳转验证；文件级机检 C4 已覆盖 |
-| 5 | 缺失交叉引用 | 接线五处齐不齐 + 源文档是否落位 `aquilair-knowledge/sources/` | 四处机检覆盖；第五处（源文档落位）人工抽查 |
+| 5 | 缺失交叉引用 | 接线落点齐不齐（清单见 [`plugin-structure.md`](plugin-structure.md) 第五节）+ 源文档是否落位 `aquilair-knowledge/sources/` | C6/C8/C12 机检覆盖 README、用例目录与 WorkBuddy 清单登记；agent 人设挂载表与源文档落位人工抽查 |
 | 6 | 术语不一致 | 同一概念跨技能叫法不同（确认卡五要素、风险等级、口径名） | 以 `aquilair-knowledge/sources/` 源文档与业务方最新说法为权威，统一改法后全量回归 |
 | 7 | 知识分层违例 | references 里混入数据实态快照（数值/条数/状态/回写与否）或时间戳日志章节（「## N 轮实测」「## 2026-10-xx」式追加） | 按 authoring 第 2 步分层标准判定：实态删（运行时实时查）、行为坑升格稳定条目、日志叙述迁 `evals/runs/`；重构后抽护栏回归（迭代哲学第 7 条）。同时按判据卡通式做减法：实时元数据 / 工具自描述 / SKILL.md 已有、常识、元叙述五类可删（出处标注至少留一处，C10 机检） |
 

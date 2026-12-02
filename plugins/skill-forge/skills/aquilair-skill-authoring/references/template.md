@@ -1,7 +1,7 @@
 # SKILL.md 填空模板（第 4 步专用）
 
 > **新范式（2026-11-19 起，目标态）**：文件资产四件套见 [`templates/`](templates/)——`skeleton/SKILL.md` 机制骨架（探查循环六步含未知出口/铁律五类子条目化/写确认五步含参数不跨卡与幂等批量/输出规范含溯源链结构化标记/`reviewed_on` 复核字段）、`delivery-assets/` 交付资产基线（**出厂时整目录 fork 进目标技能**，各技能自含交付、互不引用）、`knowledge-criteria.md` 知识取舍判据卡（逐句判断要不要写；打法→模型推理不落档 / 接口坑→facts / 口径陷阱→calibers）、`agent-shell.md` 顾问薄壳（插件 `agents/` 的身份薄壳，一项目一个；用法见下文「插件层结构」）。治理：模板改动仅用户明确发起，已 fork 技能不自动追。
-> 参照样板（均在 hub 仓 `aquilair-business-hub` 的 `plugins/business-hub/skills/` 下，跨仓引用、勿在本仓找）：**新范式样板**（规则驱动推理 + refs 两件套 + 自含交付资产）看 `launch-dynamic-assurance/`；**骨架基线样板**（jimi-sdb v2.5.2 抽象，2026-11-26 起为 skeleton 基线——铁律子条目化、写确认参数不跨卡/幂等深化/批量分桶、溯源链结构化标记、宿主 widget 内联出图先例）看 `jimi-sdb/`；旧范式存量（references 四层）看 `fnb-inventory-analysis/`（解释型）与 `mfg-transfer-allocation/`（受控执行型）——存量技能维持原结构迭代，不强制迁移；新技能一律按新范式出厂。
+> 参照样板（均在 hub 仓 `aquilair-business-hub` 的 `plugins/<专家包>/skills/` 下，跨仓引用、勿在本仓找）：**新范式样板**（规则驱动推理 + refs 两件套 + 自含交付资产）看 `plugins/launch-poc-advisor/skills/launch-dynamic-assurance/`；**骨架基线样板**（jimi-sdb v2.5.2 抽象，2026-11-26 起为 skeleton 基线——铁律子条目化、写确认参数不跨卡/幂等深化/批量分桶、溯源链结构化标记、宿主 widget 内联出图先例）看 `plugins/xgimi-supply-demand-balancer/skills/jimi-sdb/`；旧范式存量（references 四层）看 `plugins/fnb-inventory-analyst/skills/fnb-inventory-analysis/`（解释型）与 `plugins/mfg-transfer-planner/skills/mfg-transfer-allocation/`（受控执行型）——存量技能维持原结构迭代，不强制迁移；新技能一律按新范式出厂。
 
 ## 目录结构约定
 
@@ -16,9 +16,8 @@
 ```
 
 > 插件层结构（一插件 = 一项目 = 一本体）：`agents/`（身份薄壳 + 通用操守，一项目一个，模板见
-> [`templates/agent-shell.md`](templates/agent-shell.md)）+ `avatars/expert.png`（品牌头像，项目插件共用）
-> + `mcp/.mcp.json`（MCP 连接信息样本——用户级配置，不放插件根、清单不声明 mcpServers，否则被宿主
-> 自动注册且按插件命名空间隔离，多插件重复登记）。
+> [`templates/agent-shell.md`](templates/agent-shell.md)）+ `avatars/`（品牌头像，文件名与 WorkBuddy 清单 `avatar` 字段一致）
+> + `skills/`。清单位置与字段、MCP 配置落点、市场清单条目见 [`plugin-structure.md`](plugin-structure.md)。
 
 ## frontmatter 模板
 

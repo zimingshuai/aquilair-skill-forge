@@ -7,7 +7,7 @@ metadata:
   author: Aquilair Team
   version: "{{语义化版本}}"
   workspace: "{{本体项目 UUID}}"
-  reasoning_modes: "{{react=…；plan-then-execute=…；supervisor=…——按本技能实际形态声明（静态元数据供 router/lint 消费，非运行时分派器）}}"
+  reasoning_modes: "{{react=…；plan-then-execute=…；supervisor=…——按本技能实际形态声明（静态元数据供 lint 消费，非运行时分派器）}}"
   reviewed_on: "{{最近一次人工复核日期 YYYY-MM-DD——骨架或口径重大修订时更新}}"
 ---
 
