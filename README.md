@@ -43,7 +43,7 @@
 | --- | --- |
 | ZCode | 插件市场添加仓库（根目录 `marketplace.json`）→「个人 → aquilair-forge」安装 |
 | WorkBuddy | `python tools/sync_plugin_assets.py && python tools/adapt_workbuddy.py`（同步运行时资产副本 + 生成两份市场清单与 WorkBuddy 插件清单、agent 扩展键）→ 插件市场添加本仓库根目录为市场源 → 安装「Aquilair 业务锻造师」（细节见 [WORKBUDDY.md](WORKBUDDY.md)） |
-| 只认 Agent Skills 标准的智能体 | 拷 `plugins/skill-forge/skills/` 下元技能目录到其技能目录（工厂工具链与评估框架需另取本仓 `tools/`、`evals/`） |
+| 只认 Agent Skills 标准的智能体 | 拷 `plugins/aquilair-skill-forge/skills/` 下元技能目录到其技能目录（工厂工具链与评估框架需另取本仓 `tools/`、`evals/`） |
 
 本插件不绑 MCP、无 hook（评估/摄取所需的 MCP 连接走宿主会话或各技能自带寻址）。
 
@@ -94,7 +94,7 @@
 aquilair-skill-forge/
 ├── marketplace.json           # ZCode 市场清单（仓库根，ZCode 原生位置；市场名 aquilair-forge）
 ├── .codebuddy-plugin/         # WorkBuddy 市场清单（marketplace.json，同名市场）——仓库根只放 marketplace.json，不放 plugin.json
-├── plugins/skill-forge/       # 插件本体（插件清单只在这一层，每个宿主一份、版本一致）
+├── plugins/aquilair-skill-forge/  # 插件本体（目录名 = 清单 name；插件清单只在这一层，每个宿主一份、版本一致）
 │   ├── .zcode-plugin/         # ZCode 插件清单（plugin.json，插件版本的唯一事实源）
 │   ├── .codebuddy-plugin/     # WorkBuddy 插件清单（plugin.json，专家卡字段）
 │   ├── agents/                # Agent 人设（业务锻造师「天工」aquilair-skill-smith）

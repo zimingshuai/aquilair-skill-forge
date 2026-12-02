@@ -428,7 +428,7 @@ def _check_entry_set(host: str, payload: dict | None, load_error: str) -> CheckR
     if not isinstance(entries, list):
         return CheckResult(label, False, "plugins 不是数组，条目集合无从校验")
     # actual_names：清单登记的条目 name 列表；expected / actual_dirs：应登记目录与条目 source 解析出的目录集合
-    # （本仓插件目录名 skill-forge 与插件名 aquilair-skill-forge 不同，集合以目录为键）
+    # （集合以插件目录为键——目录名与清单 name 一致）
     actual_names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
     expected = set(discover_manifest_plugin_dirs(host))
     actual_dirs = set()
@@ -613,7 +613,7 @@ def check_marketplaces() -> list[CheckResult]:
 
 # ===========四、插件安装态巡检==========
 # STATE_PLUGIN_DIR：被模拟安装的插件目录（仓库相对）——宿主只安装 plugins/<插件>/ 目录
-STATE_PLUGIN_DIR = Path("plugins") / "skill-forge"
+STATE_PLUGIN_DIR = Path("plugins") / "aquilair-skill-forge"
 
 
 def check_plugin_state_lint() -> CheckResult:
@@ -630,7 +630,7 @@ def check_plugin_state_lint() -> CheckResult:
     try:
         with tempfile.TemporaryDirectory(prefix="infra-plugin-state-") as tmp:
             # state_root：模拟宿主安装态的插件根目录（缓存目录与打包 zip 里只有插件目录本身）
-            state_root = Path(tmp) / "skill-forge"
+            state_root = Path(tmp) / "aquilair-skill-forge"
             shutil.copytree(
                 REPO_ROOT / STATE_PLUGIN_DIR, state_root,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.zip"),

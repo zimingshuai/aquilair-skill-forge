@@ -5,7 +5,7 @@
 （存在 ERROR 返回 1，可挂 pre-commit / CI；仅 WARN 返回 0 不阻断）。
 
 机检项（语义项——矛盾/过时/术语漂移——见本仓
-plugins/skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工巡检清单）：
+plugins/aquilair-skill-forge/skills/aquilair-skill-authoring/references/lint.md 的人工巡检清单）：
   C1  frontmatter name 与目录名一致
   C2  description 含「Use when」触发句式与边界句（not for / 不属于）
   C3  SKILL.md 行数 50~120（触发即全文加载，超限摊薄注意力）
@@ -88,7 +88,7 @@ class PluginManifests:
 
     Input:
         path: 插件目录路径。
-        label: 展示标签（报错定位用，如 plugins/skill-forge 或「插件根」）。
+        label: 展示标签（报错定位用，如 plugins/aquilair-skill-forge 或「插件根」）。
         zcode: ZCode 插件清单字典；缺失或不可解析为 None。
         workbuddy: WorkBuddy 插件清单字典；无该清单（只进 ZCode 市场）或不可解析为 None。
     Return:

@@ -1,6 +1,6 @@
 """生成 skill-forge 专家头像（与 aquilair-fde 头像同族风格：深蓝底、蓝线网络、琥珀节点、底部白字）。
 
-输出：plugins/skill-forge/avatars/expert.png（512x512）
+输出：plugins/aquilair-skill-forge/avatars/expert.png（512x512）
 """
 
 import math
@@ -14,7 +14,7 @@ LINE = (91, 121, 201)    # 蓝色连线
 NODE = (240, 185, 90)    # 琥珀节点
 WHITE = (245, 247, 252)
 
-OUT = Path(__file__).resolve().parent.parent / "plugins" / "skill-forge" / "avatars" / "expert.png"
+OUT = Path(__file__).resolve().parent.parent / "plugins" / "aquilair-skill-forge" / "avatars" / "expert.png"
 
 
 def hex_points(cx: float, cy: float, r: float) -> list[tuple[float, float]]:

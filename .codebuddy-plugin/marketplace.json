@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "aquilair-skill-forge",
-      "source": "./plugins/skill-forge",
+      "source": "./plugins/aquilair-skill-forge",
       "displayName": "Aquilair Skill Forge",
       "displayName_i18n": {
         "zh-CN": "Aquilair 业务锻造师"

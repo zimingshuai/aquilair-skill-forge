@@ -7,9 +7,9 @@
 
 | 项 | 落点 | 作用 |
 | --- | --- | --- |
-| 市场清单 | `.codebuddy-plugin/marketplace.json` | 市场名 `aquilair-forge`，插件源指向 `./plugins/skill-forge`；WorkBuddy「添加市场源」认这个目录 |
-| 插件清单 | `plugins/skill-forge/.codebuddy-plugin/plugin.json` | `skills` / `agents` 显式数组登记（新增技能后重跑适配脚本自动续入） |
-| 运行时资产副本 | `plugins/skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md` + `plugins/skill-forge/.mcp-crossref.json`（巡检 C9 跨仓提及豁免清单） | **插件自包含**：安装态（宿主缓存里只有插件目录）工具、评估协议与巡检豁免清单直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
+| 市场清单 | `.codebuddy-plugin/marketplace.json` | 市场名 `aquilair-forge`，插件源指向 `./plugins/aquilair-skill-forge`；WorkBuddy「添加市场源」认这个目录 |
+| 插件清单 | `plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json` | `skills` / `agents` 显式数组登记（新增技能后重跑适配脚本自动续入） |
+| 运行时资产副本 | `plugins/aquilair-skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/aquilair-skill-forge/skills/aquilair-skill-eval/evals/README.md` + `plugins/aquilair-skill-forge/.mcp-crossref.json`（巡检 C9 跨仓提及豁免清单） | **插件自包含**：安装态（宿主缓存里只有插件目录）工具、评估协议与巡检豁免清单直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
 | agent 扩展键 | `agents/aquilair-skill-smith.md` frontmatter | 补 `displayName` / `profession`（WorkBuddy Expert 扩展键）；通用 `name` / `description` 键原样保留，两宿主共存 |
 | 适配脚本 | `tools/adapt_workbuddy.py` | 幂等生成清单与 agent 扩展键（**不再注入 SKILL.md**——早期版本的仓库根锚点机制已删除，机器绝对路径不进版本库、宿主特定内容不污染宿主无关源文件） |
 
@@ -61,5 +61,5 @@ python tools/register_workbuddy_expert.py --check  # 只校验：漂移退出码
   与 `lint_skills.py` 这套工厂工具链。
 - **知识库主本不随插件**：`aquilair-knowledge/` 是内容资产（资产分界，见分发口径），仅随整仓/工具链级
   安装存在；插件级安装的 knowledge-wiki 只提供摄取剧本指导，主本位置须向开发者确认。换机器时知识库随仓库搬。
-- **插件态工具即副本**：`plugins/skill-forge/tools/` 是分发副本，权威源在仓库根 `tools/`——改工具先改源，
+- **插件态工具即副本**：`plugins/aquilair-skill-forge/tools/` 是分发副本，权威源在仓库根 `tools/`——改工具先改源，
   再跑 `sync_plugin_assets.py`；发版门禁的 `--check` 会拦截「源改了副本没同步」。

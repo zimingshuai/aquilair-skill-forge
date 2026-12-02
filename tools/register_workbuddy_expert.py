@@ -5,7 +5,7 @@
   marketplace.json 条目 + 用户 experts.json 的 id 交集）。注册成独立市场
   （known_marketplaces.json 里的 aquilair-forge）只会让技能生效，不会出现在专家中心。
 因此本脚本做三件事（全部幂等，可反复执行）：
-  1. 把 plugins/skill-forge 同步为 my-experts 市场内的插件副本（排除 __pycache__ / zip）；
+  1. 把 plugins/aquilair-skill-forge 同步为 my-experts 市场内的插件副本（排除 __pycache__ / zip）；
   2. 在 my-experts 的 marketplace.json 里登记该插件（存在则按当前版本更新描述/版本号）；
   3. 确保用户 experts.json 的 ids 里有 "aquilair-skill-forge"（没有则追加，不删既有项）。
 
@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLUGIN_DIR = REPO_ROOT / "plugins" / "skill-forge"
 PLUGIN_NAME = "aquilair-skill-forge"
+PLUGIN_DIR = REPO_ROOT / "plugins" / PLUGIN_NAME
 WORKBUDDY_DIR = Path.home() / ".workbuddy"
 MY_EXPERTS_DIR = WORKBUDDY_DIR / "plugins" / "marketplaces" / "my-experts"
 DEST_DIR = MY_EXPERTS_DIR / "plugins" / PLUGIN_NAME

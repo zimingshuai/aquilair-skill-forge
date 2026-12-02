@@ -1,12 +1,12 @@
 """双宿主市场适配：生成 ZCode 与 WorkBuddy 两份市场清单、WorkBuddy 插件清单并补 agent 人设扩展键。
 
 主要 Input：工厂仓库根（脚本位于 tools/ 下，自动取上级目录，无需参数）；
-插件 ZCode 清单 plugins/skill-forge/.zcode-plugin/plugin.json（版本、描述、作者、
+插件 ZCode 清单 plugins/aquilair-skill-forge/.zcode-plugin/plugin.json（版本、描述、作者、
 homepage、license、keywords 的唯一事实源）。
 主要 Output（就地写入，幂等）：
   1. marketplace.json                                  # ZCode 市场清单（仓库根，ZCode 原生读取位置）
   2. .codebuddy-plugin/marketplace.json                # WorkBuddy 市场清单（市场名 aquilair-forge）
-  3. plugins/skill-forge/.codebuddy-plugin/plugin.json # WorkBuddy 插件清单（skills 目录 + agents 人设）
+  3. plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json # WorkBuddy 插件清单（skills 目录 + agents 人设）
   4. agents/*.md 的 WorkBuddy Expert 扩展键（displayName / profession 等，通用 name/description 键保留）
 
 用法：
@@ -17,7 +17,7 @@ homepage、license、keywords 的唯一事实源）。
   - 曾经的「仓库根锚点注入 SKILL.md」机制已删除——机器绝对路径不进版本库、宿主特定内容
     不污染宿主无关源文件。运行时工具链由 tools/sync_plugin_assets.py 以插件内副本承载，
     安装态在插件根 tools/、evals/ 下直接可用。
-  - 插件清单落在 plugins/skill-forge/ 而非仓库根：仓库根只放市场清单、插件清单只在插件目录内
+  - 插件清单落在 plugins/aquilair-skill-forge/ 而非仓库根：仓库根只放市场清单、插件清单只在插件目录内
     （两宿主各自的固定查找位置；仓库根出现 plugin.json 会被 tools/lint_skills.py 的 C7 判为层级错位）。
   - 两份市场清单的条目共用同一构造逻辑，宿主差异（strict、顶层字段）用参数区分；
     license / keywords / version / author / homepage 一律取插件 ZCode 清单，不设第二份常量；
@@ -33,8 +33,8 @@ from pathlib import Path
 # PLUGIN_NAME / MARKETPLACE_NAME：双宿主市场与插件标识（沿用既有市场名，便于对齐上游）
 PLUGIN_NAME = "aquilair-skill-forge"
 MARKETPLACE_NAME = "aquilair-forge"
-# PLUGIN_DIR_REL：插件本体相对仓库根的路径
-PLUGIN_DIR_REL = Path("plugins") / "skill-forge"
+# PLUGIN_DIR_REL：插件本体相对仓库根的路径（目录名 = 清单 name）
+PLUGIN_DIR_REL = Path("plugins") / PLUGIN_NAME
 # ZCODE_MANIFEST_REL：插件 ZCode 清单相对路径——插件版本、描述、作者的唯一事实源
 ZCODE_MANIFEST_REL = PLUGIN_DIR_REL / ".zcode-plugin" / "plugin.json"
 # HOST_ZCODE / HOST_WORKBUDDY：宿主标识（市场清单构造与收集目标的参数）
