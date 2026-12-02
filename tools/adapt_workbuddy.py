@@ -1,33 +1,60 @@
-"""WorkBuddy 宿主适配：生成 .codebuddy-plugin 清单并补 agent 人设扩展键（方案 A 定稿版）。
+"""双宿主市场适配：生成 ZCode 与 WorkBuddy 两份市场清单、WorkBuddy 插件清单并补 agent 人设扩展键。
 
-主要 Input：工厂仓库根（脚本位于 tools/ 下，自动取上级目录，无需参数）。
+主要 Input：工厂仓库根（脚本位于 tools/ 下，自动取上级目录，无需参数）；
+插件 ZCode 清单 plugins/skill-forge/.zcode-plugin/plugin.json（版本、描述、作者、
+homepage、license、keywords 的唯一事实源）。
 主要 Output（就地写入，幂等）：
-  1. .codebuddy-plugin/marketplace.json                # 仓库级市场清单（市场名 aquilair-forge）
-  2. plugins/skill-forge/.codebuddy-plugin/plugin.json # 插件清单（skills 目录 + agents 人设）
-  3. agents/*.md 的 WorkBuddy Expert 扩展键（displayName / profession 等，Claude Code 键保留）
+  1. marketplace.json                                  # ZCode 市场清单（仓库根，ZCode 原生读取位置）
+  2. .codebuddy-plugin/marketplace.json                # WorkBuddy 市场清单（市场名 aquilair-forge）
+  3. plugins/skill-forge/.codebuddy-plugin/plugin.json # WorkBuddy 插件清单（skills 目录 + agents 人设）
+  4. agents/*.md 的 WorkBuddy Expert 扩展键（displayName / profession 等，通用 name/description 键保留）
 
 用法：
   python tools/adapt_workbuddy.py           # 生成 / 更新（就地写入）
   python tools/adapt_workbuddy.py --check   # 只校验不写：与磁盘现状不一致则退出码 1
 
-设计纪律（2026-11-02 方案 A：插件自包含化）：
+设计纪律（2026-11-02 方案 A：插件自包含化；2026-12-02 起只适配 ZCode 与 WorkBuddy 两宿主）：
   - 曾经的「仓库根锚点注入 SKILL.md」机制已删除——机器绝对路径不进版本库、宿主特定内容
     不污染宿主无关源文件。运行时工具链由 tools/sync_plugin_assets.py 以插件内副本承载，
     安装态在插件根 tools/、evals/ 下直接可用。
   - 插件清单落在 plugins/skill-forge/ 而非仓库根：仓库根 .codebuddy-plugin/plugin.json 会被
     tools/lint_skills.py 的 C12 按 business-hub 技能集校验，而 forge 元技能本就不进 CodeBuddy 清单。
+  - 两份市场清单的条目共用同一构造逻辑，宿主差异（license / keywords 来源、strict）用参数区分；
+    插件目录内出现 .claude-plugin/ 或 .codex-plugin/ 即守卫报错（防范围外清单回流）。
 """
 
 import json
 import sys
 from pathlib import Path
 
-# PLUGIN_NAME / MARKETPLACE_NAME：WorkBuddy 侧标识（与 .claude-plugin 保持同名，便于对齐上游）
+# ===========一、常量区===========
+# PLUGIN_NAME / MARKETPLACE_NAME：双宿主市场与插件标识（沿用既有市场名，便于对齐上游）
 PLUGIN_NAME = "aquilair-skill-forge"
 MARKETPLACE_NAME = "aquilair-forge"
 # PLUGIN_DIR_REL：插件本体相对仓库根的路径
 PLUGIN_DIR_REL = Path("plugins") / "skill-forge"
-# AGENT_FRONTMATTER：agent 人设需补的 WorkBuddy Expert 扩展键（Claude Code 键 name/description 保留不动）
+# ZCODE_MANIFEST_REL：插件 ZCode 清单相对路径——插件版本、描述、作者的唯一事实源
+ZCODE_MANIFEST_REL = PLUGIN_DIR_REL / ".zcode-plugin" / "plugin.json"
+# HOST_ZCODE / HOST_WORKBUDDY：宿主标识（市场清单构造与收集目标的参数）
+HOST_ZCODE = "zcode"
+HOST_WORKBUDDY = "workbuddy"
+# FORBIDDEN_PLUGIN_DIRS：插件目录内禁止存在的范围外清单目录（存在即报错，防回流）
+FORBIDDEN_PLUGIN_DIRS = (".claude-plugin", ".codex-plugin")
+# MARKETPLACE_VERSION：ZCode 市场清单顶层格式标记（官方市场同款，整数 1；WorkBuddy 清单不写顶层 version）
+MARKETPLACE_VERSION = 1
+# MARKETPLACE_DESCRIPTION_ZH / MARKETPLACE_DESCRIPTION_EN：两份市场清单共用的市场描述
+MARKETPLACE_DESCRIPTION_ZH = "天鹰智能中枢（Aquilair）技能工厂插件市场：业务锻造师——技能工厂六步流水线、评估失败自诊断、域知识库。"
+MARKETPLACE_DESCRIPTION_EN = "Aquilair skill factory plugin marketplace: the Skill Smith — six-step skill pipeline, eval failure diagnostics, domain knowledge wiki."
+# MARKETPLACE_OWNER：市场持有者（ZCode 清单的 owner 另带 url，取插件 ZCode 清单的 homepage）
+MARKETPLACE_OWNER = {"name": "ElitesLand Aquilair", "email": "zishuai@elitesland.com"}
+# ENTRY_DISPLAY_NAME / ENTRY_DISPLAY_NAME_I18N：市场条目展示名（沿用原市场清单条目值，不改写）
+ENTRY_DISPLAY_NAME = "Aquilair Skill Forge"
+ENTRY_DISPLAY_NAME_I18N = {"zh-CN": "Aquilair 业务锻造师"}
+# ENTRY_DESCRIPTION / ENTRY_DESCRIPTION_I18N / ENTRY_CATEGORY：市场条目展示文案与类目（沿用原市场清单条目值）
+ENTRY_DESCRIPTION = "技能工厂：六步流水线创作、评估失败自诊断与域知识库，供技能开发者产出新业务技能"
+ENTRY_DESCRIPTION_I18N = {"zh-CN": "技能工厂元技能：六步流水线创作、评估失败自诊断与域知识库，新业务领域携带 MCP 服务与业务知识进厂"}
+ENTRY_CATEGORY = "developer-tools"
+# AGENT_FRONTMATTER：agent 人设需补的 WorkBuddy Expert 扩展键（通用 name/description 键保留不动）
 AGENT_FRONTMATTER = {
     "displayName": "业务锻造师·天工（Skill Smith）",
     "profession": "Aquilair 技能工厂总师 ｜ Aquilair Skill Factory Master",
@@ -37,7 +64,8 @@ AGENT_NAME = "aquilair-skill-smith"
 # EXPERT_META：专家卡字段（对齐 my-experts 市场内 fde 等专家插件的既有惯例）。
 # categoryId：2026-12-01 起按 WorkBuddy 官方 15 类目填写（02-Engineering 技术工程，用户拍板）；
 # 此前不写是因当时类目表无开发工具项、留空可保「全部」可见。
-# avatar 由 tools/make_forge_avatar.py 生成（一次性资产，脚本不重画）。
+# avatar 由 tools/make_forge_avatar.py 生成（一次性资产，脚本不重画）；
+# tags 各项的 zh 同时派生两份市场清单条目的 tags（与 WorkBuddy 插件清单同源）。
 EXPERT_META = {
     "categoryId": "02-Engineering",
     "displayName": {"en": "Aquilair Skill Smith", "zh": "天鹰·业务锻造师"},
@@ -70,7 +98,8 @@ EXPERT_META = {
         },
     ],
 }
-# PLUGIN_META：插件清单固定字段（版本由 .claude-plugin/plugin.json 读取，单一事实源）
+# PLUGIN_META：WorkBuddy 插件清单固定字段——license / keywords 与 .zcode-plugin/plugin.json 同值
+# （两份插件清单这两个字段从此一致）；category 为 WorkBuddy 类目（保留现值）
 PLUGIN_META = {
     "keywords": ["aquilair", "skill-forge", "meta-skill", "eval", "knowledge-wiki"],
     "category": "开发工具",
@@ -78,20 +107,51 @@ PLUGIN_META = {
 }
 
 
-def read_version(repo_root: Path) -> str:
-    """从 .claude-plugin/plugin.json 读取插件版本，保证多宿主清单版本同源。
+# ===========二、事实源读取与回流守卫===========
+def load_zcode_manifest(repo_root: Path) -> dict:
+    """读取插件 ZCode 清单（版本、描述、作者、homepage 的唯一事实源）。
 
     Args:
         repo_root: 工厂仓库根路径。
     Returns:
-        版本号字符串；文件缺失时返回 "0.0.0"。
+        清单字典；文件缺失时返回空字典（各字段由调用方按默认值回退）。
     """
-    manifest = repo_root / PLUGIN_DIR_REL / ".claude-plugin" / "plugin.json"
+    manifest = repo_root / ZCODE_MANIFEST_REL
     if not manifest.is_file():
-        return "0.0.0"
-    return json.loads(manifest.read_text(encoding="utf-8")).get("version", "0.0.0")
+        return {}
+    return json.loads(manifest.read_text(encoding="utf-8"))
 
 
+def read_version(repo_root: Path) -> str:
+    """从插件 ZCode 清单读取插件版本，保证两宿主清单版本同源。
+
+    Args:
+        repo_root: 工厂仓库根路径。
+    Returns:
+        版本号字符串；清单缺失或无 version 字段时返回 "0.0.0"。
+    """
+    return load_zcode_manifest(repo_root).get("version", "0.0.0")
+
+
+def assert_no_foreign_manifests(plugin_dir: Path) -> None:
+    """生成前守卫：断言插件目录内不存在范围外宿主的清单目录。
+
+    Args:
+        plugin_dir: 插件根目录。
+    Raises:
+        SystemExit: 存在 .claude-plugin/ 或 .codex-plugin/ 目录时中文报错并终止
+            （两宿主结构只保留 .zcode-plugin 与 .codebuddy-plugin，防范围外清单回流）。
+    """
+    # leftover：插件目录内实际存在的范围外清单目录名列表
+    leftover = [name for name in FORBIDDEN_PLUGIN_DIRS if (plugin_dir / name).is_dir()]
+    if leftover:
+        raise SystemExit(
+            f"[错误] 插件目录存在范围外清单目录 {leftover}（{plugin_dir.as_posix()}）——"
+            "两宿主结构只保留 .zcode-plugin 与 .codebuddy-plugin，请先删除回流目录再重跑适配"
+        )
+
+
+# ===========三、agent 扩展键===========
 def ensure_agent_frontmatter(text: str) -> str:
     """为 agent 人设补齐 WorkBuddy Expert 扩展键（缺则补，已存在则不动）。
 
@@ -114,8 +174,12 @@ def ensure_agent_frontmatter(text: str) -> str:
     return "".join(lines[:fm_close]) + "".join(additions) + "".join(lines[fm_close:])
 
 
+# ===========四、清单构造===========
 def build_plugin_manifest(repo_root: Path) -> dict:
     """构造 WorkBuddy 插件清单（专家卡 + skills/agents 显式登记）。
+
+    版本、描述、作者、homepage 全部取自插件 ZCode 清单（唯一事实源）；
+    license / keywords / category 来自 PLUGIN_META 常量（license、keywords 与 ZCode 清单同值）。
 
     Args:
         repo_root: 工厂仓库根路径。
@@ -123,17 +187,21 @@ def build_plugin_manifest(repo_root: Path) -> dict:
         插件清单字典。skills/agents 用显式数组：专家卡按数组渲染技能列表；
         新增技能后重跑本脚本即自动续入。avatar 缺失时不写字段（专家卡退化为默认头像）。
     """
-    source = json.loads((repo_root / PLUGIN_DIR_REL / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    # source：插件 ZCode 清单字典（唯一事实源；缺失时按默认值回退）
+    source = load_zcode_manifest(repo_root)
     plugin_dir = repo_root / PLUGIN_DIR_REL
+    # skill_names / agent_names：skills 与 agents 下的显式登记名列表（排序保证生成物稳定）
     skill_names = sorted(p.name for p in (plugin_dir / "skills").iterdir() if p.is_dir() and not p.name.startswith("."))
     agent_names = sorted(p.stem for p in (plugin_dir / "agents").glob("*.md"))
     agent_name = AGENT_NAME if AGENT_NAME in agent_names else (agent_names[0] if agent_names else None)
+    # homepage：与 ZCode 清单同值（机制上保证两份插件清单一致，不再硬编码）
+    homepage = source.get("homepage", "")
     manifest = {
         "name": PLUGIN_NAME,
         "version": read_version(repo_root),
         "description": source.get("description", ""),
-        "author": source.get("author", {"name": "Aquilair Team"}),
-        "homepage": "https://github.com/zimingshuai/aquilair-skill-forge",
+        "author": source.get("author", dict(MARKETPLACE_OWNER)),
+        "homepage": homepage,
         "keywords": PLUGIN_META["keywords"],
         "category": PLUGIN_META["category"],
         "license": PLUGIN_META["license"],
@@ -156,48 +224,105 @@ def build_plugin_manifest(repo_root: Path) -> dict:
     return manifest
 
 
-def build_marketplace(repo_root: Path) -> dict:
-    """构造仓库级 WorkBuddy 市场清单（市场名 aquilair-forge，单插件）。
+def build_marketplace_entry(zcode_manifest: dict, host: str) -> dict:
+    """构造两份市场清单共用的单个插件条目（宿主差异用参数区分，不复制两套逻辑）。
+
+    Args:
+        zcode_manifest: 插件 ZCode 清单字典（版本 / 作者 / homepage 的唯一事实源）。
+        host: 宿主标识——HOST_ZCODE 时 license / keywords 取 ZCode 清单同名字段；
+            HOST_WORKBUDDY 时取 WorkBuddy 插件清单同源常量，并在条目末尾写 strict: true。
+    Returns:
+        市场条目字典（字段顺序即两份清单的落盘顺序）。
+    Raises:
+        ValueError: host 不是支持的宿主标识时报错（防拼写错误静默走错分支）。
+    """
+    if host not in (HOST_ZCODE, HOST_WORKBUDDY):
+        raise ValueError(f"未支持的宿主标识: {host!r}（仅支持 {HOST_ZCODE} / {HOST_WORKBUDDY}）")
+    #   1. license / keywords：ZCode 市场取 ZCode 清单；WorkBuddy 市场取插件清单同源常量
+    if host == HOST_ZCODE:
+        license_value = zcode_manifest.get("license", PLUGIN_META["license"])
+        keywords_value = zcode_manifest.get("keywords", PLUGIN_META["keywords"])
+    else:
+        license_value = PLUGIN_META["license"]
+        keywords_value = PLUGIN_META["keywords"]
+    #   2. 共用条目字段：展示文案沿用原市场清单条目值；tags 取专家卡各项的 zh
+    entry = {
+        "name": PLUGIN_NAME,
+        "source": f"./{PLUGIN_DIR_REL.as_posix()}",
+        "displayName": ENTRY_DISPLAY_NAME,
+        "displayName_i18n": dict(ENTRY_DISPLAY_NAME_I18N),
+        "description": ENTRY_DESCRIPTION,
+        "description_i18n": dict(ENTRY_DESCRIPTION_I18N),
+        "version": zcode_manifest.get("version", "0.0.0"),
+        "author": dict(zcode_manifest.get("author", MARKETPLACE_OWNER)),
+        "homepage": zcode_manifest.get("homepage", ""),
+        "repository": zcode_manifest.get("homepage", ""),
+        "license": license_value,
+        "keywords": list(keywords_value),
+        "category": ENTRY_CATEGORY,
+        "tags": [tag["zh"] for tag in EXPERT_META["tags"]],
+    }
+    #   3. 宿主差异：WorkBuddy 市场条目显式写 strict: true（CodeBuddy 官方市场写法）
+    if host == HOST_WORKBUDDY:
+        entry["strict"] = True
+    return entry
+
+
+def build_marketplace(repo_root: Path, host: str) -> dict:
+    """构造指定宿主的市场清单（两份共用条目构造，顶层字段按宿主规格区分）。
 
     Args:
         repo_root: 工厂仓库根路径。
+        host: 宿主标识——HOST_ZCODE 产仓库根 ZCode 市场清单（顶层带 version: 1、
+            description_i18n 与 owner.url）；HOST_WORKBUDDY 产 .codebuddy-plugin 市场清单
+            （顶层不带 version，条目带 strict: true）。
     Returns:
         市场清单字典。
     """
-    source = json.loads((repo_root / PLUGIN_DIR_REL / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    zcode_manifest = load_zcode_manifest(repo_root)
+    # homepage：取插件 ZCode 清单 homepage，供 ZCode 市场 owner.url 使用
+    homepage = zcode_manifest.get("homepage", "")
+    entry = build_marketplace_entry(zcode_manifest, host)
+    if host == HOST_ZCODE:
+        return {
+            "name": MARKETPLACE_NAME,
+            "version": MARKETPLACE_VERSION,
+            "description": MARKETPLACE_DESCRIPTION_ZH,
+            "description_i18n": {"en": MARKETPLACE_DESCRIPTION_EN, "zh-CN": MARKETPLACE_DESCRIPTION_ZH},
+            "owner": {**MARKETPLACE_OWNER, "url": homepage},
+            "plugins": [entry],
+        }
     return {
         "name": MARKETPLACE_NAME,
-        "owner": {"name": "Aquilair Team"},
-        "plugins": [
-            {
-                "name": PLUGIN_NAME,
-                "source": f"./{PLUGIN_DIR_REL.as_posix()}",
-                "description": source.get("description", ""),
-                "version": read_version(repo_root),
-                "displayName": "Aquilair 业务锻造师",
-                "displayName_i18n": {"zh-CN": "Aquilair 业务锻造师"},
-                "category": "developer-tools",
-            }
-        ],
+        "description": MARKETPLACE_DESCRIPTION_ZH,
+        "owner": dict(MARKETPLACE_OWNER),
+        "plugins": [entry],
     }
 
 
+# ===========五、目标收集与入口===========
 def collect_targets(repo_root: Path) -> list[tuple[Path, str, bool]]:
-    """收集待写入文件清单（方案 A 定稿：只生成清单与 agent 扩展键，不再注入 SKILL.md）。
+    """收集待写入文件清单（两份市场清单 + WorkBuddy 插件清单 + agent 扩展键）。
 
     Args:
         repo_root: 工厂仓库根路径。
     Returns:
         (目标路径, 期望内容, 是否 agent 人设) 列表——期望内容已按规则变换完毕。
+    Raises:
+        SystemExit: 插件目录内存在范围外清单目录时终止（防回流守卫，校验与生成都生效）。
     """
     plugin_dir = repo_root / PLUGIN_DIR_REL
+    #   1. 防回流守卫：两宿主结构不允许 .claude-plugin / .codex-plugin 目录
+    assert_no_foreign_manifests(plugin_dir)
     targets: list[tuple[Path, str, bool]] = []
-    # agent 人设：补 WorkBuddy Expert 扩展键（幂等——已含则原文不变，比对自然跳过）
+    #   2. agent 人设：补 WorkBuddy Expert 扩展键（幂等——已含则原文不变，比对自然跳过）
     for path in sorted(plugin_dir.glob("agents/*.md")):
         text = path.read_text(encoding="utf-8")
         targets.append((path, ensure_agent_frontmatter(text), True))
+    #   3. 两份市场清单 + WorkBuddy 插件清单：同一生成机制，宿主差异用参数区分
     for rel, payload in (
-        (Path(".codebuddy-plugin") / "marketplace.json", build_marketplace(repo_root)),
+        (Path("marketplace.json"), build_marketplace(repo_root, HOST_ZCODE)),
+        (Path(".codebuddy-plugin") / "marketplace.json", build_marketplace(repo_root, HOST_WORKBUDDY)),
         (PLUGIN_DIR_REL / ".codebuddy-plugin" / "plugin.json", build_plugin_manifest(repo_root)),
     ):
         text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
@@ -206,10 +331,10 @@ def collect_targets(repo_root: Path) -> list[tuple[Path, str, bool]]:
 
 
 def main() -> int:
-    """适配入口：生成清单并注入锚点；--check 模式只比对不写入。
+    """适配入口：生成两份市场清单与插件清单并注入 agent 扩展键；--check 模式只比对不写入。
 
     Args:
-        无（自动取脚本上级目录为仓库根 ；--check 为唯一开关）。
+        无（自动取脚本上级目录为仓库根；--check 为唯一开关）。
     Returns:
         进程退出码：--check 模式下有漂移返回 1，否则 0。
     """
@@ -230,9 +355,9 @@ def main() -> int:
     if check_only:
         for rel in drift:
             print(f"[漂移] {rel}")
-        print(f"====WorkBuddy 适配自检====: 漂移 {len(drift)} 个 | 结论：{'不一致，请重跑适配' if drift else '一致'}")
+        print(f"====双宿主适配自检====: 漂移 {len(drift)} 个 | 结论：{'不一致，请重跑适配' if drift else '一致'}")
         return 1 if drift else 0
-    print(f"====WorkBuddy 适配完成====: 工厂仓库根 {repo_root.as_posix()} | 市场 {MARKETPLACE_NAME} | 插件 {PLUGIN_NAME}@{read_version(repo_root)}")
+    print(f"====双宿主适配完成====: 工厂仓库根 {repo_root.as_posix()} | 市场 {MARKETPLACE_NAME}（ZCode 根清单 + WorkBuddy 清单）| 插件 {PLUGIN_NAME}@{read_version(repo_root)}")
     return 0
 
 
