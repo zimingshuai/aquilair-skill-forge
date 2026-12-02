@@ -13,7 +13,7 @@
 │  skill-authoring 六步流水线造技能         │
 │  skill-eval-generator 生成用例草稿        │
 │  首次验收评估（evals 能力层，本仓跑）      │──通过──▶ 跨仓 PR 进 hub 仓库
-│  eval-diagnostics FAIL 归因（迭代）       │         （技能 + 用例，cases 随技能同 PR）
+│  skill-eval FAIL 归因（迭代）             │         （技能 + 用例，cases 随技能同 PR）
 └────────────────────────────────────┘              │
                                                      ▼
                                           hub 版本递增 → 市场源刷新 → 终端用户更新
@@ -24,7 +24,7 @@
 ### 元技能（随 skill-forge 插件分发，仅供技能开发者）
 
 - 🏗️ `aquilair-skill-authoring`：工厂主技能——新业务领域携带 MCP 服务 + 业务知识，经六步流水线（立项→实测→划界→模板→接线→验收）产出业务技能并评估迭代
-- 🔍 `aquilair-eval-diagnostics`：评估失败自诊断——读评估报告与 transcripts 轨迹，按四类归因（A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径）给带证据的反哺建议
+- 🔍 `aquilair-skill-eval`：评估失败自诊断——读评估报告与 transcripts 轨迹，按四类归因（A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径）给带证据的反哺建议；评估运行协议副本随本技能 `evals/` 内置
 - 📚 `aquilair-knowledge-wiki`：域知识库——喂文档 + MCP 地址自动摄取编译知识库（主本在本仓 `aquilair-knowledge/`），支撑溯源问答与再摄取迭代
 
 ### Agent 人设（随插件分发，面向技能开发者）
@@ -99,7 +99,7 @@ aquilair-skill-forge/
 ├── plugins/skill-forge/       # 插件本体
 │   ├── .claude-plugin/ .zcode-plugin/ .codex-plugin/   # 三宿主插件清单
 │   ├── agents/                # Agent 人设（业务锻造师「天工」aquilair-skill-smith）
-│   └── skills/                # 3 元技能（authoring / eval-diagnostics / knowledge-wiki）
+│   └── skills/                # 3 元技能（authoring / skill-eval / knowledge-wiki）
 ├── evals/                     # 评估能力层：规范主本 + promptfoo 框架（数据层在 hub 仓）
 ├── aquilair-knowledge/        # 知识库主本：sources/ 溯源区 + research/ 调研决策
 ├── tools/                     # pack_skill 打包 / lint_skills 巡检 / skill-eval-generator 用例生成

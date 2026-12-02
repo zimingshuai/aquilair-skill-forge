@@ -80,7 +80,7 @@
     {
       "query": "评估回归的 FAIL 帮我归因一下",
       "should_trigger": false,
-      "note": "评估归因（aquilair-eval-diagnostics 领地），与知识库无关"
+      "note": "评估归因（aquilair-skill-eval 领地），与知识库无关"
     }
   ]
 }

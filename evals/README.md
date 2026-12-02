@@ -88,9 +88,9 @@ tests:
 
 **套件状态（2026-09-22）**：3 个技能 37/37 全部 `mature: true`（fnb 16 + mfg 13 + ddl 8）。
 
-## 失败归因（aquilair-eval-diagnostics）
+## 失败归因（aquilair-skill-eval）
 
-回归出现 FAIL 或疑似误判时，加载本仓技能 `aquilair-eval-diagnostics` 做带证据的归因。输入物（hub 仓库）：`runs/*.md`（结果矩阵）+ `runs/transcripts/*.json`（采样轨迹）+ `evals/<技能>/cases.yaml`（用例定义）+ 目标技能 SKILL.md（铁律）。产出：归因报告（A 文档缺陷 / B 模型未遵守 / C 数据或 MCP / D 断言口径四类定责）与反哺建议（改文档 / 加用例 / 开工单 / 修断言）。
+回归出现 FAIL 或疑似误判时，加载本仓技能 `aquilair-skill-eval` 做带证据的归因。输入物（hub 仓库）：`runs/*.md`（结果矩阵）+ `runs/transcripts/*.json`（采样轨迹）+ `evals/<技能>/cases.yaml`（用例定义）+ 目标技能 SKILL.md（铁律）。产出：归因报告（A 文档缺陷 / B 模型未遵守 / C 数据或 MCP / D 断言口径四类定责）与反哺建议（改文档 / 加用例 / 开工单 / 修断言）。
 
 ## 官方评估方法论对照（agentskills.io）
 

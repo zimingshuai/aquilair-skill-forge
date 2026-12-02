@@ -1,6 +1,6 @@
 {
   "_comment": "触发评估用例集（agentskills.io 触发评估惯例：正例+负例各 8 条，评估时每条采样多次运行统计触发率，正例应触发、负例不应触发）。P11（2026-11-04）起草，待首轮真实触发评估转正。正例覆盖 FAIL 归因 / transcripts 轨迹分析 / 用例口径争议三类核心场景与口语变体；负例以 near-miss 优先——跑评估（运行协议非归因）、写测试代码、技能新建与改进（authoring 领地）、业务问答。",
-  "skill_name": "aquilair-eval-diagnostics",
+  "skill_name": "aquilair-skill-eval",
   "queries": [
     {
       "query": "评估回归为什么失败，帮我归因",

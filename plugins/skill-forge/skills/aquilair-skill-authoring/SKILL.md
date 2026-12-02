@@ -15,7 +15,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 | --- | --- | --- | --- |
 | 生产端（本技能） | `skills/aquilair-skill-authoring/` | 本仓库（skill-forge 插件） | 六步流水线：立项→实测→划界→模板→接线→验收 |
 | 验收端 | `tools/skill-eval-generator/` | 本仓库 tools/ | 按目标技能结构特征生成四类题型草稿（人工复核后转正） |
-| 迭代端 | `skills/aquilair-eval-diagnostics/` | 本仓库（skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
+| 迭代端 | `skills/aquilair-skill-eval/` | 本仓库（skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
 | 路由 | 宿主按技能 description 直接触发；同项目多场景由插件 agent 挂载表覆盖（路由层已退役） | — | 不设路由技能 |
 | 使用端 | `skills/aquilair-skill-router/` | aquilair-business-hub 仓库 | 终端业务请求先路由再干活 |
 | 知识端 | `skills/aquilair-knowledge-wiki/` | 本仓库（skill-forge 插件） | 域知识库摄取/查询/再摄取，为第 1/2 步供料 |
@@ -24,7 +24,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 | 巡检 | `tools/lint_skills.py` | 本仓库 tools/ | 技能资产定期体检：机检接线/引用/行数出报告；语义项走人工清单（见 references/lint.md） |
 | 标准规范 | agentskills.io 开放规范（specification + skill-creation 四指南） | 外部参照 | 出厂合规基准（本仓 lint C13 机检） |
 
-> **运行时资产双态**：上表工具（pack / lint / skill-eval-generator）与 `evals/README.md` 运行协议**随插件分发**——插件根下有同名 `tools/` 与 `evals/` 副本（由仓库根 `tools/sync_plugin_assets.py` 同步，`--check` 防漂移）。开发态在仓库根跑、插件安装态在插件根跑，命令形态相同；找不到工具时先确认所在根，不猜路径。知识库主本（`aquilair-knowledge/`）是内容资产**不随插件**——仅随整仓/工具链级安装存在。
+> **运行时资产双态**：上表工具（pack / lint / skill-eval-generator）与 `evals/README.md` 运行协议**随插件分发**——插件根下有同名 `tools/` 副本，评估协议副本随迭代端技能 `skills/aquilair-skill-eval/evals/` 内置（由仓库根 `tools/sync_plugin_assets.py` 同步，`--check` 防漂移）。开发态在仓库根跑、插件安装态在插件根跑，命令形态相同；找不到工具时先确认所在根，不猜路径。知识库主本（`aquilair-knowledge/`）是内容资产**不随插件**——仅随整仓/工具链级安装存在。
 
 ## 二、阶段判定（可从任意一步进入）
 

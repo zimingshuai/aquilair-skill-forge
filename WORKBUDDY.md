@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 市场清单 | `.codebuddy-plugin/marketplace.json` | 市场名 `aquilair-forge`，插件源指向 `./plugins/skill-forge`；WorkBuddy「添加市场源」认这个目录 |
 | 插件清单 | `plugins/skill-forge/.codebuddy-plugin/plugin.json` | `skills: ./skills`（目录扫描，新增技能零改动）+ `agents` 显式登记 |
-| 运行时资产副本 | `plugins/skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/skill-forge/evals/README.md` | **插件自包含**：安装态（宿主缓存里只有插件目录）工具与评估协议直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
+| 运行时资产副本 | `plugins/skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md` | **插件自包含**：安装态（宿主缓存里只有插件目录）工具与评估协议直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
 | agent 扩展键 | `agents/aquilair-skill-smith.md` frontmatter | 补 `displayName` / `profession`（WorkBuddy Expert 扩展键）；Claude Code 的 `name` / `description` 原样保留，双宿主共存 |
 | 适配脚本 | `tools/adapt_workbuddy.py` | 幂等生成清单与 agent 扩展键（**不再注入 SKILL.md**——早期版本的仓库根锚点机制已删除，机器绝对路径不进版本库、宿主特定内容不污染宿主无关源文件） |
 
@@ -24,9 +24,9 @@ python tools/adapt_workbuddy.py         # 2. 生成 WorkBuddy 清单与 agent �
 # 3. WorkBuddy 插件市场 → 添加市场源 → 选本仓库根目录 → 安装「Aquilair 业务锻造师」
 ```
 
-装好后得到：3 个元技能（`aquilair-skill-authoring` / `aquilair-eval-diagnostics` / `aquilair-knowledge-wiki`）
+装好后得到：3 个元技能（`aquilair-skill-authoring` / `aquilair-skill-eval` / `aquilair-knowledge-wiki`）
 + agent 人设「业务锻造师·天工」（`aquilair-skill-smith`）+ 插件根 `tools/`（打包 / 巡检 / 用例生成器）
-+ `evals/README.md`（评估运行协议）。插件不绑 MCP，评估与摄取的数据连接走宿主会话配置。
++ 迭代端技能内置 `evals/README.md`（评估运行协议）。插件不绑 MCP，评估与摄取的数据连接走宿主会话配置。
 
 ## 三、更新与自检
 

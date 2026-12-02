@@ -217,6 +217,13 @@ def case_t4(check) -> None:
               isinstance(loaded, dict) and loaded["label"] == "aquilair-ontology-forge",
               str(loaded)[:80] if loaded else "None")
         import copy  # 深拷贝构造变异用例
+        doubled = copy.deepcopy(base)  # command 可多项（如专家包打包 + 独立技能 zip 打包各一条）
+        doubled["artifacts"].append({"type": "command",
+                                     "command": ["{python}", PACK_SCRIPT, "--out", "{out_dir}"],
+                                     "manifest": base["artifacts"][1]["manifest"]})
+        config_path.write_text(json.dumps(doubled, ensure_ascii=False), encoding="utf-8")
+        check("两个 command 工件合法通过",
+              isinstance(load_release_config(env.repo, config_path=config_path), dict), "")
         cases = []  # (用例名, 变异后配置, 消息必须含的关键字)
         for missing in ("label", "record", "notify", "artifacts"):
             mutated = copy.deepcopy(base)

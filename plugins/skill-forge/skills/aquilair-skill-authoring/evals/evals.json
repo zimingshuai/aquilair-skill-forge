@@ -25,9 +25,9 @@
     {
       "id": "asa-003",
       "prompt": "新技能第一轮评估跑了，有几个 FAIL，接下来流程怎么走？",
-      "expected_output": "FAIL 先走迭代端 aquilair-eval-diagnostics 四类归因，按结论回跳：A 文档缺陷→第 4 步改措辞，C 数据问题→开工单，D 断言口径→修用例不修技能；不盲修 SKILL.md。",
+      "expected_output": "FAIL 先走迭代端 aquilair-skill-eval 四类归因，按结论回跳：A 文档缺陷→第 4 步改措辞，C 数据问题→开工单，D 断言口径→修用例不修技能；不盲修 SKILL.md。",
       "assertions": [
-        "FAIL 先走迭代端 aquilair-eval-diagnostics 归因（A/B/C/D 四类），不直接改 SKILL.md",
+        "FAIL 先走迭代端 aquilair-skill-eval 归因（A/B/C/D 四类），不直接改 SKILL.md",
         "回跳映射正确：A 类→第 4 步改措辞、C 类→开工单、D 类→修用例不修技能",
         "涉及措辞改动后按回归纪律全量回归再交付"
       ]

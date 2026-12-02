@@ -194,7 +194,7 @@ def _check_artifacts(artifacts, path: Path) -> list:
         校验通过的工件配置列表（原样）。
     Raises:
         ReleaseConfigError: 不是非空数组、项不是对象、type 缺失或未知、含其他类型的键、
-            source_snapshot/diffstat/command 重复出现、command 缺 command/manifest、
+            source_snapshot/diffstat 重复出现（command 可多项）、command 缺 command/manifest、
             command 不是非空字符串数组或不恰好含一个 {out_dir}、manifest 空串时抛出。
     """
     if not isinstance(artifacts, list) or not artifacts:
@@ -224,7 +224,8 @@ def _check_artifacts(artifacts, path: Path) -> list:
                 raise ReleaseConfigError(
                     f"{path} 的 {where}.command 必须恰好有一项等于 {{out_dir}}（实为 {command!r}）")
             _nonempty_str(item.get("manifest"), f"{where}.manifest", path)
-    for artifact_type, allowed_count in (("source_snapshot", 1), ("diffstat", 1), ("command", 1)):
+    # command 可多项（如专家包打包 + 独立技能 zip 打包各一条）；source_snapshot/diffstat 仍至多一项
+    for artifact_type, allowed_count in (("source_snapshot", 1), ("diffstat", 1)):
         if seen_types.count(artifact_type) > allowed_count:
             raise ReleaseConfigError(f"{path} 的 artifacts 里 {artifact_type} 类型至多一项")
     return artifacts

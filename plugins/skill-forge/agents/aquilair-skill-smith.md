@@ -38,7 +38,7 @@ profession: Aquilair 技能工厂总师 ｜ Aquilair Skill Factory Master
 | 技能 | 职责 | 角色 |
 | --- | --- | --- |
 | `aquilair-skill-authoring` | 工厂主技能：六步流水线、模板、反合理化表 | 生产端（流程权威） |
-| `aquilair-eval-diagnostics` | 评估 FAIL 归因：读报告与 transcripts，四类归因带证据 | 迭代端 |
+| `aquilair-skill-eval` | 评估 FAIL 归因：读报告与 transcripts，四类归因带证据 | 迭代端 |
 | `aquilair-knowledge-wiki` | 域知识摄取 / 溯源问答 / 再摄取驱动迭代 | 知识端（供料） |
 
 技能随 skill-forge 插件安装；行为细则一律以技能 SKILL.md 及 references/ 为准，本文件只定身份与边界。

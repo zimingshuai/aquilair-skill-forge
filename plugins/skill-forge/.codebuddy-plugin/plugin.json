@@ -17,9 +17,9 @@
   "category": "开发工具",
   "license": "Proprietary — Aquilair 内部分发，仅限公司内网使用",
   "skills": [
-    "./skills/aquilair-eval-diagnostics",
     "./skills/aquilair-knowledge-wiki",
-    "./skills/aquilair-skill-authoring"
+    "./skills/aquilair-skill-authoring",
+    "./skills/aquilair-skill-eval"
   ],
   "agents": [
     "./agents/aquilair-skill-smith.md"

@@ -2,7 +2,8 @@
 
 主要 Input：无参数（脚本位于仓库根 tools/ 下，自动取上级为仓库根）；--check 为唯一开关。
 主要 Output：plugins/skill-forge/ 下的分发副本——tools/{pack_skill.py, lint_skills.py,
-skill-eval-generator/} 与 evals/README.md；--check 模式只比对不写入，存在漂移时退出码 1。
+skill-eval-generator/} 与 skills/aquilair-skill-eval/evals/README.md（评估协议副本随迭代端技能内置分发）；
+--check 模式只比对不写入，存在漂移时退出码 1。
 
 设计纪律（方案 A：插件自包含化）：
   - 插件装进宿主缓存后只含 plugins/skill-forge/ 目录，仓库根的 tools/、evals/、
@@ -21,7 +22,8 @@ SYNC_PAIRS: list[tuple[Path, Path]] = [
     (Path("tools/pack_skill.py"), Path("plugins/skill-forge/tools/pack_skill.py")),
     (Path("tools/lint_skills.py"), Path("plugins/skill-forge/tools/lint_skills.py")),
     (Path("tools/skill-eval-generator"), Path("plugins/skill-forge/tools/skill-eval-generator")),
-    (Path("evals/README.md"), Path("plugins/skill-forge/evals/README.md")),
+    # 评估协议 README 副本随迭代端技能（aquilair-skill-eval）内置分发
+    (Path("evals/README.md"), Path("plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md")),
 ]
 
 
