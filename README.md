@@ -92,7 +92,7 @@
 
 ```
 aquilair-skill-forge/
-├── marketplace.json           # ZCode 市场清单（marketplace.json，市场名 aquilair-forge，仓库根）
+├── marketplace.json           # ZCode 市场清单（仓库根，ZCode 原生位置；市场名 aquilair-forge）
 ├── .codebuddy-plugin/         # WorkBuddy 市场清单（marketplace.json，同名市场）——仓库根只放 marketplace.json，不放 plugin.json
 ├── plugins/skill-forge/       # 插件本体（插件清单只在这一层，每个宿主一份、版本一致）
 │   ├── .zcode-plugin/         # ZCode 插件清单（plugin.json，插件版本的唯一事实源）

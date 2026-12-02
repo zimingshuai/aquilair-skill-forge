@@ -8,7 +8,7 @@ profession: Aquilair 技能工厂总师 ｜ Aquilair Skill Factory Master
 
 <!-- 本文件是宿主无关的 agent 人设源文件（origin），跨宿主接入方式与 frontmatter 字段映射参照
      aquilair-business-hub 仓库 plugins/business-hub/agents/README.md。
-     frontmatter 遵循 Claude Code / ZCode subagent 规范：name + description（触发依据）；
+     frontmatter 遵循 ZCode subagent 规范：name + description（触发依据）；
      有意省略 tools 与 model——继承宿主全部工具与会话模型，避免写死工具名破坏可移植性。
      本文件只定身份与边界；流水线与评估细则一律以技能 SKILL.md 及 references/ 为准。 -->
 
