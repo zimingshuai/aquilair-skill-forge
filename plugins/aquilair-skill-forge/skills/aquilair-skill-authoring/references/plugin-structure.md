@@ -18,7 +18,7 @@
         ├── .mcp.json                      # MCP 配置（需要 MCP 的插件才有，随包分发）
         ├── agents/<agent名>.md            # 人设薄壳，一项目一个
         ├── avatars/<头像文件>             # 专家包头像（文件名与 WorkBuddy 清单 avatar 字段一致）
-        ├── skills/<技能名>/                # 技能目录：SKILL.md + references/ + scripts/ + evals/
+        ├── skills/<技能名>/                # 技能目录：SKILL.md + references/ + scripts/ + evals/ + assets/
         └── README.md
 ```
 
@@ -35,7 +35,7 @@
 | 字段 | ZCode `.zcode-plugin/plugin.json` | WorkBuddy `.codebuddy-plugin/plugin.json` |
 | --- | --- | --- |
 | `name`、`version` | 必填；`version` 是插件版本的**唯一事实源** | 必填，与 ZCode 清单同值 |
-| `description`、`author{name,email}`、`homepage`、`license`、`keywords` | 必填 | 必填；文案可按宿主各写（本仓由适配脚本从 ZCode 清单生成、七项全同值；hub 专家包写英文专家文案） |
+| `description`、`author{name,email}`、`homepage`、`license`、`keywords` | 必填 | 必填；文案可按宿主各写（本仓由适配脚本从 ZCode 清单生成，上两行各字段全同值；hub 专家包写英文专家文案） |
 | `skills` | `"./skills"`——目录声明，新增技能自动收录 | 显式数组 `["./skills/<技能名>", …]`——枚举型，漏登记即装包缺技能 |
 | `mcpServers` | `"./.mcp.json"`（需要 MCP 时） | 不声明；插件根 `.mcp.json` 随包生效 |
 | `agents` | 不声明；`agents/` 目录随插件加载 | 显式数组 `["./agents/<agent名>.md"]` |

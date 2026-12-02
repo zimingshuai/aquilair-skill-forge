@@ -10,7 +10,7 @@ skills: [aquilair-knowledge-wiki, aquilair-skill-authoring, aquilair-skill-eval]
 
 <!-- 本文件是宿主无关的 agent 人设源文件（origin），跨宿主接入方式与 frontmatter 字段映射参照
      aquilair-business-hub 仓库 README「人设与宿主接入」一节。
-     frontmatter 遵循 ZCode subagent 规范：name + description（触发依据）；
+     frontmatter 遵循 ZCode subagent 规范：name + description（触发依据）；displayName / profession / maxTurns / skills 为 WorkBuddy 扩展键（skills 列表由适配脚本按技能目录生成，不手工维护）；
      有意省略 tools 与 model——继承宿主全部工具与会话模型，避免写死工具名破坏可移植性。
      本文件只定身份与边界；流水线与评估细则一律以技能 SKILL.md 及 references/ 为准。 -->
 
