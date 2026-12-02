@@ -2,6 +2,9 @@
 name: aquilair-knowledge-wiki
 description: Aquilair 域知识库技能——喂文档建知识库、知识溯源问答、再摄取驱动迭代。Use when 用户上传业务文档/操作手册/调研文档或提供新 MCP 地址要求摄取编译知识库、询问域术语/实体/口径出处做知识库溯源问答、新文档或 MCP 服务变更需要再摄取更新知识库时使用。not for：开发或修改技能本身（走 aquilair-skill-authoring 六步流水线）、终端供应链业务问答（库存诊断/调拨执行/数据交付走对应业务技能）。
 license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+metadata:
+  author: Aquilair Team
+  version: "0.3.4"
 ---
 
 
@@ -35,7 +38,7 @@ aquilair-knowledge/sources/<域名>/
 详细剧本见 [`references/ingest.md`](references/ingest.md)，骨架：
 
 1. **文档分类入库**：逐份读上传文档，判类型与所属域 → 原样入 `raw/` → 生成源摘要页；分类存疑标「待人工裁定」。飞书链接先用 lark-cli 拉取再入库（获取通道分流见剧本）。
-2. **MCP 遍历提取**：跑该域技能的 `scripts/fetch_meta.py`（业务技能脚本在 aquilair-business-hub 仓库 `plugins/<专家包>/skills/<技能名>/scripts/`）拉元数据缓存 → 编译实体/动作/规则摘要页（标注「元数据级，未经调用验证」）。
+2. **MCP 遍历提取**：跑该域技能自带的元数据缓存脚本（`scripts/save_meta.py` 或 `scripts/fetch_meta.py`，以该技能实际自带的为准；双架构判据见 aquilair-skill-authoring 技能的 template.md「scripts/」节；业务技能脚本在 aquilair-business-hub 仓库 `plugins/<专家包>/skills/<技能名>/scripts/`）拉元数据缓存 → 编译实体/动作/规则摘要页（标注「元数据级，未经调用验证」）。
 3. **实测探针**：只读工具真实调用，逐项记实测发现（参数坑、filter 语法、读写划分、返回结构、脏数据模式）——喂给技能的部分按分层标准归位（接口行为手册/语义卡，实态零快照；标准见 aquilair-skill-authoring 第 2 步），本库留完整原始记录与溯源。
 4. **编译域知识页**：glossary / index / log 三件。
 5. **联动流水线**：立项证据与铁律原料就位，产出为草稿态，人工复核转正。

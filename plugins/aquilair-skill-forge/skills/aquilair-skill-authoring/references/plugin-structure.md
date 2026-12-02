@@ -41,7 +41,7 @@
 | `agents` | 不声明；`agents/` 目录随插件加载 | 显式数组 `["./agents/<agent名>.md"]` |
 | 专家卡字段 | 无 | 专家包必带：`expertType`、`agentName`、`displayName`、`profession`、`displayDescription`、`avatar`、`categoryId`、`defaultInitPrompt`、`plugin`、`tags`、`quickPrompts`——样板看 hub 仓任一专家包清单 |
 
-agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`——`skills` 是 WorkBuddy 的挂载技能声明（枚举型，漏登记专家就不挂载该技能），ZCode 侧技能系统自动发现；字段映射见 hub 仓 README「人设与宿主接入」一节。
+agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`——`skills` 是 WorkBuddy 的挂载技能声明（枚举型，漏登记专家就不挂载该技能），ZCode 侧技能系统自动发现；字段映射见 hub 仓 README「人设与宿主接入」一节。**人设与技能解耦**：`skills` 列表是技能目录的派生物——由适配脚本按 `skills/` 目录生成（漂移即重写），巡检 C12 核对，不手工另维护；人设正文只列技能名与一句覆盖，不复述技能行为。
 
 ## 三、市场清单与条目
 
@@ -67,7 +67,7 @@ agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`descri
 | --- | --- | --- |
 | 1 | 技能目录 `plugins/<插件>/skills/<技能名>/` | 目录名 = frontmatter `name`；SKILL.md 50~120 行，references/ 与 evals 双件齐备 |
 | 2 | WorkBuddy 插件清单 `skills` 数组 | 加一项 `"./skills/<技能名>"`——枚举型，漏登记即装包缺技能（ZCode 清单按目录声明 `./skills`，自动收录） |
-| 3 | 插件 agent 人设 `agents/<agent名>.md` | 「挂载技能」表加一行，frontmatter `skills` 列表加技能名——枚举型，漏登记专家就不挂载该技能 |
+| 3 | 插件 agent 人设 `agents/<agent名>.md` | 「挂载技能」表加一行；frontmatter `skills` 列表由适配脚本按技能目录生成并保持一致（派生物，巡检 C12 核对）——漏登记专家就不挂载该技能 |
 | 4 | 目标仓 `README.md` 技能清单 | 加行 |
 | 5 | 目标仓 `evals/<技能名>/cases.yaml` | 用例随被测技能同仓同 PR |
 | 6 | 知识库主本源文档 | 官方默认本仓 `aquilair-knowledge/sources/<域名>/`；外部团队即其知识库工作区 |

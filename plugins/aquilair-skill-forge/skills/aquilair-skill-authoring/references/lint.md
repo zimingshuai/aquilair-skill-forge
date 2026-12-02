@@ -22,7 +22,7 @@ python tools/lint_skills.py
 | C1 | frontmatter name 与目录名一致 | ERROR |
 | C2 | description 含「Use when」触发句式与边界句（not for / 不属于） | WARN |
 | C3 | SKILL.md 行数 50~120 | 超限 ERROR / 过短 WARN |
-| C4 | SKILL.md 引用的 references/*.md 存在 | ERROR |
+| C4 | SKILL.md 提及的 `references/*.md` 在本技能 references/ 下存在（跨技能引用不写该路径字样，写「<技能名> 技能的 xxx.md」） | ERROR |
 | C5 | references/ 无孤儿文件（未被 SKILL.md 提及） | WARN |
 | C6 | 技能已进 README 技能清单 | ERROR |
 | C7 | 插件分发结构（仓库根两宿主市场清单在位且可解析、仓库根不放插件清单、无 `.claude-plugin/` 与 `.codex-plugin/`、每个插件有 ZCode 插件清单、两宿主插件清单 `name`/`version` 同值、市场条目 `source` 指向插件目录且 `name`/`version` 与插件清单一致；规格见 [`plugin-structure.md`](plugin-structure.md)） | ERROR |
@@ -46,7 +46,7 @@ LLM 读全部技能资产后逐项判定，**只出报告与修复建议，改�
 | 2 | 过时论断 | MCP 服务变更后 references 的参数说明、KPI 口径、`.meta-cache` 过期 | 对照最新 `get_meta_*` 元数据复核已标注出处的口径条目 |
 | 3 | 孤儿内容 | references 文件内的死段落（整节内容已无入口场景） | 通读判断；文件级孤儿机检 C5 已覆盖 |
 | 4 | 被提及但无实体 | SKILL.md 承诺的章节/流程对方技能没有 | 按引用逐一跳转验证；文件级机检 C4 已覆盖 |
-| 5 | 缺失交叉引用 | 接线落点齐不齐（清单见 [`plugin-structure.md`](plugin-structure.md) 第五节）+ 源文档是否落位 `aquilair-knowledge/sources/` | C6/C8/C12 机检覆盖 README、用例目录与 WorkBuddy 清单登记；agent 人设挂载表与源文档落位人工抽查 |
+| 5 | 缺失交叉引用 | 接线落点齐不齐（清单见 [`plugin-structure.md`](plugin-structure.md) 第五节）+ 源文档是否落位 `aquilair-knowledge/sources/` | C6/C8/C12 机检覆盖 README、用例目录与 WorkBuddy 技能登记（清单与人设 frontmatter）；agent 人设正文挂载表与源文档落位人工抽查 |
 | 6 | 术语不一致 | 同一概念跨技能叫法不同（确认卡五要素、风险等级、口径名） | 以 `aquilair-knowledge/sources/` 源文档与业务方最新说法为权威，统一改法后全量回归 |
 | 7 | 知识分层违例 | references 里混入数据实态快照（数值/条数/状态/回写与否）或时间戳日志章节（「## N 轮实测」「## 2026-10-xx」式追加） | 按 authoring 第 2 步分层标准判定：实态删（运行时实时查）、行为坑升格稳定条目、日志叙述迁 `evals/runs/`；重构后抽护栏回归（迭代哲学第 7 条）。同时按判据卡通式做减法：实时元数据 / 工具自描述 / SKILL.md 已有、常识、元叙述五类可删（出处标注至少留一处，C10 机检） |
 

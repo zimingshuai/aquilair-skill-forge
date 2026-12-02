@@ -8,11 +8,11 @@
 ```text
 <skill-name>/
 ├── SKILL.md          # 必需：核心指令（工具、探查循环、铁律、流程），50~120 行
-├── references/       # 按需加载。新范式两件套：facts.md（接口坑）+ calibers.md（业务口径）+ delivery.md（自有交付规范，fork 自工厂模板）
+├── references/       # 按需加载。新范式两件套：facts.md（接口坑）+ calibers.md（业务口径）；另有 delivery.md（自有交付规范，fork 自工厂模板）
 │                     # 旧范式存量（fnb/mfg）：接口行为手册 / 业务语义卡 / 场景剧本 / 交付细化 四层——存量维持，不强制迁移
 ├── scripts/          # save_meta 等缓存助手（有元数据服务时必配）+ render_dashboard.py 渲染四件（fork 自工厂模板，自含交付）
 ├── evals/            # 标准双件：evals.json + trigger-queries.json（agentskills.io 规范，见下节）
-└── assets/           # 四件套之一：技能行为依赖的静态资源（看板模板、确认卡/报告模板、用例夹具）——目录必须存在（.gitkeep 占位），品牌类资源不放这里（归插件层 avatars/）
+└── assets/           # 技能行为依赖的静态资源（看板模板、确认卡/报告模板、用例夹具）——目录必须存在（.gitkeep 占位），品牌类资源不放这里（归插件层 avatars/）
 ```
 
 > 插件层结构（一插件 = 一项目 = 一本体）：`agents/`（身份薄壳 + 通用操守，一项目一个，模板见
