@@ -19,8 +19,10 @@ homepage、license、keywords 的唯一事实源）。
     安装态在插件根 tools/、evals/ 下直接可用。
   - 插件清单落在 plugins/skill-forge/ 而非仓库根：仓库根 .codebuddy-plugin/plugin.json 会被
     tools/lint_skills.py 的 C12 按 business-hub 技能集校验，而 forge 元技能本就不进 CodeBuddy 清单。
-  - 两份市场清单的条目共用同一构造逻辑，宿主差异（license / keywords 来源、strict）用参数区分；
-    插件目录内出现 .claude-plugin/ 或 .codex-plugin/ 即守卫报错（防范围外清单回流）。
+  - 两份市场清单的条目共用同一构造逻辑，宿主差异（strict、顶层字段）用参数区分；
+    license / keywords / version / author / homepage 一律取插件 ZCode 清单，不设第二份常量；
+    插件目录内出现 .claude-plugin/ 或 .codex-plugin/ 即守卫报错（防范围外清单回流）；
+    ZCode 清单缺失、不可解析或必需字段不齐时直接报错，不用默认值生成清单。
 """
 
 import json
@@ -98,28 +100,48 @@ EXPERT_META = {
         },
     ],
 }
-# PLUGIN_META：WorkBuddy 插件清单固定字段——license / keywords 与 .zcode-plugin/plugin.json 同值
-# （两份插件清单这两个字段从此一致）；category 为 WorkBuddy 类目（保留现值）
-PLUGIN_META = {
-    "keywords": ["aquilair", "skill-forge", "meta-skill", "eval", "knowledge-wiki"],
-    "category": "开发工具",
-    "license": "Proprietary — Aquilair 内部分发，仅限公司内网使用",
-}
+# WORKBUDDY_CATEGORY：WorkBuddy 插件清单的类目字段（WorkBuddy 侧自有字段，保留现值）
+WORKBUDDY_CATEGORY = "开发工具"
+# ZCODE_MANIFEST_REQUIRED：插件 ZCode 清单必须齐备的字段（它是两宿主全部清单的事实源，缺任何一项都不生成）
+ZCODE_MANIFEST_REQUIRED = ("name", "version", "description", "author", "homepage", "license", "keywords")
+# AUTHOR_REQUIRED_KEYS：author 对象必须齐备的子键（WorkBuddy 专家卡要求 author 带 email）
+AUTHOR_REQUIRED_KEYS = ("name", "email")
 
 
 # ===========二、事实源读取与回流守卫===========
 def load_zcode_manifest(repo_root: Path) -> dict:
-    """读取插件 ZCode 清单（版本、描述、作者、homepage 的唯一事实源）。
+    """读取插件 ZCode 清单并校验必需字段齐备（它是两宿主全部清单的唯一事实源）。
 
     Args:
         repo_root: 工厂仓库根路径。
     Returns:
-        清单字典；文件缺失时返回空字典（各字段由调用方按默认值回退）。
+        清单字典。
+    Raises:
+        SystemExit: 清单文件缺失、JSON 不可解析、顶层不是对象或必需字段不齐时中文报错并终止
+            （事实源不完整就不生成任何清单，不用默认值凑出一份坏清单）。
     """
-    manifest = repo_root / ZCODE_MANIFEST_REL
-    if not manifest.is_file():
-        return {}
-    return json.loads(manifest.read_text(encoding="utf-8"))
+    # manifest_path：插件 ZCode 清单路径；rel：报错用的仓库相对路径
+    manifest_path = repo_root / ZCODE_MANIFEST_REL
+    rel = ZCODE_MANIFEST_REL.as_posix()
+    if not manifest_path.is_file():
+        raise SystemExit(f"[错误] 插件 ZCode 清单缺失：{rel}——它是两宿主清单的唯一事实源，请先补齐再重跑适配")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"[错误] 插件 ZCode 清单不可解析：{rel}（{type(exc).__name__}: {exc}）") from exc
+    if not isinstance(manifest, dict):
+        raise SystemExit(f"[错误] 插件 ZCode 清单顶层不是 JSON 对象：{rel}")
+    #   1. 必需字段逐个断言（空值等同缺失）
+    missing = [field for field in ZCODE_MANIFEST_REQUIRED if not manifest.get(field)]
+    # author：作者对象，须含 name 与 email（WorkBuddy 专家卡硬要求）
+    author = manifest.get("author")
+    if not isinstance(author, dict):
+        missing.append("author（须为对象）")
+    else:
+        missing.extend(f"author.{key}" for key in AUTHOR_REQUIRED_KEYS if not author.get(key))
+    if missing:
+        raise SystemExit(f"[错误] 插件 ZCode 清单必需字段不齐：{rel} 缺 {missing}——请先补齐再重跑适配")
+    return manifest
 
 
 def read_version(repo_root: Path) -> str:
@@ -128,9 +150,11 @@ def read_version(repo_root: Path) -> str:
     Args:
         repo_root: 工厂仓库根路径。
     Returns:
-        版本号字符串；清单缺失或无 version 字段时返回 "0.0.0"。
+        版本号字符串。
+    Raises:
+        SystemExit: 插件 ZCode 清单不可用或缺 version 时（由 load_zcode_manifest 抛出）。
     """
-    return load_zcode_manifest(repo_root).get("version", "0.0.0")
+    return load_zcode_manifest(repo_root)["version"]
 
 
 def assert_no_foreign_manifests(plugin_dir: Path) -> None:
@@ -178,8 +202,8 @@ def ensure_agent_frontmatter(text: str) -> str:
 def build_plugin_manifest(repo_root: Path) -> dict:
     """构造 WorkBuddy 插件清单（专家卡 + skills/agents 显式登记）。
 
-    版本、描述、作者、homepage 全部取自插件 ZCode 清单（唯一事实源）；
-    license / keywords / category 来自 PLUGIN_META 常量（license、keywords 与 ZCode 清单同值）。
+    版本、描述、作者、homepage、license、keywords 全部取自插件 ZCode 清单（唯一事实源）；
+    category 为 WorkBuddy 侧自有字段，取 WORKBUDDY_CATEGORY 常量。
 
     Args:
         repo_root: 工厂仓库根路径。
@@ -187,24 +211,22 @@ def build_plugin_manifest(repo_root: Path) -> dict:
         插件清单字典。skills/agents 用显式数组：专家卡按数组渲染技能列表；
         新增技能后重跑本脚本即自动续入。avatar 缺失时不写字段（专家卡退化为默认头像）。
     """
-    # source：插件 ZCode 清单字典（唯一事实源；缺失时按默认值回退）
+    # source：插件 ZCode 清单字典（唯一事实源，必需字段已由 load_zcode_manifest 校验齐备）
     source = load_zcode_manifest(repo_root)
     plugin_dir = repo_root / PLUGIN_DIR_REL
     # skill_names / agent_names：skills 与 agents 下的显式登记名列表（排序保证生成物稳定）
     skill_names = sorted(p.name for p in (plugin_dir / "skills").iterdir() if p.is_dir() and not p.name.startswith("."))
     agent_names = sorted(p.stem for p in (plugin_dir / "agents").glob("*.md"))
     agent_name = AGENT_NAME if AGENT_NAME in agent_names else (agent_names[0] if agent_names else None)
-    # homepage：与 ZCode 清单同值（机制上保证两份插件清单一致，不再硬编码）
-    homepage = source.get("homepage", "")
     manifest = {
         "name": PLUGIN_NAME,
-        "version": read_version(repo_root),
-        "description": source.get("description", ""),
-        "author": source.get("author", dict(MARKETPLACE_OWNER)),
-        "homepage": homepage,
-        "keywords": PLUGIN_META["keywords"],
-        "category": PLUGIN_META["category"],
-        "license": PLUGIN_META["license"],
+        "version": source["version"],
+        "description": source["description"],
+        "author": dict(source["author"]),
+        "homepage": source["homepage"],
+        "keywords": list(source["keywords"]),
+        "category": WORKBUDDY_CATEGORY,
+        "license": source["license"],
         "skills": [f"./skills/{name}" for name in skill_names],
         "agents": [f"./agents/{name}.md" for name in agent_names],
         "plugin": PLUGIN_NAME,
@@ -229,8 +251,7 @@ def build_marketplace_entry(zcode_manifest: dict, host: str) -> dict:
 
     Args:
         zcode_manifest: 插件 ZCode 清单字典（版本 / 作者 / homepage 的唯一事实源）。
-        host: 宿主标识——HOST_ZCODE 时 license / keywords 取 ZCode 清单同名字段；
-            HOST_WORKBUDDY 时取 WorkBuddy 插件清单同源常量，并在条目末尾写 strict: true。
+        host: 宿主标识——HOST_WORKBUDDY 时在条目末尾写 strict: true，其余字段两宿主相同。
     Returns:
         市场条目字典（字段顺序即两份清单的落盘顺序）。
     Raises:
@@ -238,13 +259,9 @@ def build_marketplace_entry(zcode_manifest: dict, host: str) -> dict:
     """
     if host not in (HOST_ZCODE, HOST_WORKBUDDY):
         raise ValueError(f"未支持的宿主标识: {host!r}（仅支持 {HOST_ZCODE} / {HOST_WORKBUDDY}）")
-    #   1. license / keywords：ZCode 市场取 ZCode 清单；WorkBuddy 市场取插件清单同源常量
-    if host == HOST_ZCODE:
-        license_value = zcode_manifest.get("license", PLUGIN_META["license"])
-        keywords_value = zcode_manifest.get("keywords", PLUGIN_META["keywords"])
-    else:
-        license_value = PLUGIN_META["license"]
-        keywords_value = PLUGIN_META["keywords"]
+    #   1. license / keywords：两宿主都取 ZCode 清单（WorkBuddy 插件清单同样由它生成，三处同源）
+    license_value = zcode_manifest["license"]
+    keywords_value = zcode_manifest["keywords"]
     #   2. 共用条目字段：展示文案沿用原市场清单条目值；tags 取专家卡各项的 zh
     entry = {
         "name": PLUGIN_NAME,
@@ -253,10 +270,10 @@ def build_marketplace_entry(zcode_manifest: dict, host: str) -> dict:
         "displayName_i18n": dict(ENTRY_DISPLAY_NAME_I18N),
         "description": ENTRY_DESCRIPTION,
         "description_i18n": dict(ENTRY_DESCRIPTION_I18N),
-        "version": zcode_manifest.get("version", "0.0.0"),
-        "author": dict(zcode_manifest.get("author", MARKETPLACE_OWNER)),
-        "homepage": zcode_manifest.get("homepage", ""),
-        "repository": zcode_manifest.get("homepage", ""),
+        "version": zcode_manifest["version"],
+        "author": dict(zcode_manifest["author"]),
+        "homepage": zcode_manifest["homepage"],
+        "repository": zcode_manifest["homepage"],
         "license": license_value,
         "keywords": list(keywords_value),
         "category": ENTRY_CATEGORY,
@@ -281,7 +298,7 @@ def build_marketplace(repo_root: Path, host: str) -> dict:
     """
     zcode_manifest = load_zcode_manifest(repo_root)
     # homepage：取插件 ZCode 清单 homepage，供 ZCode 市场 owner.url 使用
-    homepage = zcode_manifest.get("homepage", "")
+    homepage = zcode_manifest["homepage"]
     entry = build_marketplace_entry(zcode_manifest, host)
     if host == HOST_ZCODE:
         return {
