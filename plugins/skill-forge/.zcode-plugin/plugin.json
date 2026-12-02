@@ -5,5 +5,14 @@
   "author": {
     "name": "Aquilair Team"
   },
-  "skills": "./skills"
+  "skills": "./skills",
+  "license": "Proprietary — Aquilair 内部分发，仅限公司内网使用",
+  "keywords": [
+    "aquilair",
+    "skill-forge",
+    "meta-skill",
+    "eval",
+    "knowledge-wiki"
+  ],
+  "homepage": "https://github.com/zimingshuai/aquilair-skill-forge"
 }
