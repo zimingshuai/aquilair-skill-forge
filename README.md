@@ -12,10 +12,9 @@
 │  knowledge-wiki 摄取编译域知识库（主本）   │
 │  skill-authoring 六步流水线造技能         │
 │  skill-eval-generator 生成用例草稿        │
-│  首次验收评估（evals 能力层，本仓跑）      │──通过──▶ 跨仓 PR：技能 + 用例
-│  eval-diagnostics FAIL 归因（迭代）       │
+│  首次验收评估（evals 能力层，本仓跑）      │──通过──▶ 跨仓 PR 进 hub 仓库
+│  eval-diagnostics FAIL 归因（迭代）       │         （技能 + 用例，cases 随技能同 PR）
 └────────────────────────────────────┘              │
-        知识更新后 sync_knowledge.py 推快照 ──────────▶ hub 仓库（cases 随技能同 PR）
                                                      ▼
                                           hub 版本递增 → 市场源刷新 → 终端用户更新
 ```
@@ -59,15 +58,9 @@
 - **首次验收不通过不交付**（第 6 步四类题型，evals 能力层主本在本仓 `evals/`）；
 - **交付 = 跨仓 PR**：技能 + 用例同一 PR 进**目标分发仓库**（官方产线默认本组织的 hub 仓库；外部团队使用本工厂时即你自己的业务技能插件仓库——第 5 步接线五处的泛化指引见 authoring SKILL.md）。
 
-## 知识库与快照同步
+## 知识库主本
 
-`aquilair-knowledge/` 是域知识库**主本**（sources/ 源文档溯源区 + research/ 调研与决策记录）：摄取、编译、再摄取都在本仓进行。hub 技能 zip 打包需要 `sources/` 随包——主本知识更新后执行：
-
-```
-python tools/sync_knowledge.py <hub仓库路径>            # 镜像同步快照（--dry-run 预览）
-```
-
-同步后在 hub 仓库提交快照（message 标注来源 forge commit）。hub 侧快照区不接受直接编辑（见其 `aquilair-knowledge/SNAPSHOT.md`）。
+`aquilair-knowledge/` 是域知识库**主本**（sources/ 源文档溯源区 + research/ 调研与决策记录）：摄取、编译、再摄取都在本仓进行；知识库内容以本仓为唯一载体，不进业务仓。
 
 ## 评估体系（能力层）
 
@@ -88,7 +81,7 @@ python tools/sync_knowledge.py <hub仓库路径>            # 镜像同步快照
 
 ### 发版同步飞书（release-publish.json）
 
-在「远程一致性」的基础上把 `release-publish.json` 补成完整形态即启用发版同步飞书：`label` 仓库标识；`changelog_doc_url` / `install_doc_url` 两篇飞书文档地址（《版本与更新记录》与插件安装主文档）；`record` 更新记录明细区的组标题与条目标题前缀；`overview` 当前版本总览的表头、标题前缀、本体行标识与列号；`install` 主文档的表头、清单行标记、安装包名模板（`{version_number}` 是去 v 的版本号，如 `aquilair-fde-0.6.1.zip`）、列号、专家介绍、更新说明前缀与模板、安装步骤前缀、现行形态前缀；`artifacts` 随发版上传的工件清单（源码快照 zip、打包命令、diffstat，各类型至多一项）；`notify` 通知目标（`chat` 群聊 / `user` 个人）、发送身份（`identity`：`user` 用户 / `bot` 机器人，文档读写始终走用户身份）与消息模板（`{title}`、`{notes}`、`{changelog_doc_url}` 等九个占位符）。所有键必填，占位符全局统一含义：`{version}` 是发版标签原文（如 `v0.6.1`），`{version_number}` 是去 v 的版本号（如 `0.6.1`）。`install.note_template` 中 `{notes}`（notes_plain 纯文本摘要）必含，`{version}` 可选（更新说明段不带版本号时省略），除这两个占位符外不得有其他花括号。
+在「远程一致性」的基础上把 `release-publish.json` 补成完整形态即启用发版同步飞书：`label` 仓库标识；`changelog_doc_url` / `install_doc_url` 两篇飞书文档地址（《版本与更新记录》与插件安装主文档）；`record` 更新记录明细区的组标题与条目标题前缀；`overview` 当前版本总览的表头、标题前缀、本体行标识与列号；`install` 主文档的表头、清单行标记、安装包名模板（`{version_number}` 是去 v 的版本号，如 `aquilair-fde-0.6.1.zip`）、列号、专家介绍、更新说明前缀与模板、安装步骤前缀、现行形态前缀；`artifacts` 随发版上传的工件清单（源码快照 zip、打包命令、diffstat；source_snapshot 与 diffstat 各至多一项，command 可多项——如专家包打包与独立技能 zip 打包各一条）；`notify` 通知目标（`chat` 群聊 / `user` 个人）、发送身份（`identity`：`user` 用户 / `bot` 机器人，文档读写始终走用户身份）与消息模板（`{title}`、`{notes}`、`{changelog_doc_url}` 等九个占位符）。所有键必填，占位符全局统一含义：`{version}` 是发版标签原文（如 `v0.6.1`），`{version_number}` 是去 v 的版本号（如 `0.6.1`）。`install.note_template` 中 `{notes}`（notes_plain 纯文本摘要）必含，`{version}` 可选（更新说明段不带版本号时省略），除这两个占位符外不得有其他花括号。
 
 `install` 的安装包分两种模式（互斥，按 `packages` 有无自动识别）。**单包模式**（默认）：`package_name_template` 与 `install_step_prefix` 必填，包清单版本必须等于标签版本。**多包模式**（配置 `packages` 或 `packages_source`，两者互斥）：一仓多安装包（每包版本独立于仓标签）。`packages` 为显式清单数组 `[{"manifest": <包清单的仓库相对路径>, "package_name_template": <该包命名模板，含 {version_number}>}, …]`；`packages_source` 为目录发现模式——`{"dir": <包目录，可以是 "."（仓库根）或 "plugins" 这类仓库相对目录>, "name_template": <含 {package_name} 与 {version_number}>, "order": [<可选优先顺序>，未列者按字母序垫底], "non_package_dirs": [<可选，登记不打包的目录名>]}`，包清单固定在 `<包目录>/.codebuddy-plugin/plugin.json`（与本体仓、技能工厂仓一致）；发布时自动发现 `dir` 下每个含合法清单的子目录（以 `.` 开头的隐藏目录忽略；`non_package_dirs` 登记的目录不打包，登记了 `dir` 下不存在的目录名报错防拼错；清单缺失/缺字段/名称不符一律报错指名），**新增包只需把包目录放进 `dir` 所指目录（业务仓现为 `plugins`）并正常发版，配置零改动**；目录发现还可配 `legacy_before`（可选，结构迁移记录）——`{"tag": <分界标签 vX.Y.Z>, "dir": <旧布局包目录>, "manifest": <旧布局清单相对包目录的路径>}`，版本早于该分界标签的历史发版标签按旧布局（包在 `<dir>/<包名>/`、清单在 `<包目录>/<manifest>`）做包集合发现与版本读取，不早于分界的标签与本次发版的快照恒用现行布局，未配置时一律按现行布局（旧布局下每个子目录必须有合法清单的纪律不变）。两种多包形态下上述单包两键必须缺席，`manifest` 仅作工件存在性锚，不校验等于标签版本。多包行为：同步前从本次标签快照与上一发版标签分别读取各包清单版本（发现模式为两代目录发现，并据此判定新包/移除包），合成「组合版本」——按有效顺序分组（版本相同的包合为一组，组内短名 = 包名第一个连字符前的段，组间用全角＋连接，如 `v1.3.0（fnb / mfg / launch）＋ v1.1.0（xgimi）`）；总览表当前版本格写组合版本、发布日格写纯发版日期；主文档清单表版本格等于新组合则跳过、等于旧组合则重写、其他一律报错；清单表包名格与安装步骤按「逐包旧 zip 名 → 新 zip 名」三态处理（全部不含旧新名视为静态跳过、部分缺失报「文档与仓库不一致」）；发现模式另自动再生成三处枚举文本（清单表目录清单段、安装步骤括号清单、「现行形态」段包名-版本段——增包/删包/升版统一适用）；「现行形态」段更新日期；附件区逐包检查，同名卡片已存在跳过，否则以该包旧版卡片为锚插入，**新包**（上一发版标签中无此包）无旧版卡片时改以 `attachment_group_heading` 所指附件分组的最后一张卡片为锚；发现模式可配 `profile_template`（含 `{experts}` 占位，渲染为各包清单 displayName·profession 按序连接），配置后 `profile_lead`/`profile_body` 必须缺席。
 
@@ -109,7 +102,7 @@ aquilair-skill-forge/
 │   └── skills/                # 3 元技能（authoring / eval-diagnostics / knowledge-wiki）
 ├── evals/                     # 评估能力层：规范主本 + promptfoo 框架（数据层在 hub 仓）
 ├── aquilair-knowledge/        # 知识库主本：sources/ 溯源区 + research/ 调研决策
-├── tools/                     # pack_skill 打包 / lint_skills 巡检 / skill-eval-generator 用例生成 / sync_knowledge 快照同步
+├── tools/                     # pack_skill 打包 / lint_skills 巡检 / skill-eval-generator 用例生成
 ├── tools/release/             # 发布链：推送记录 / 发版 / 双远程一致 / 发版同步飞书（同事改动回流在 hub 仓回流卡：reflow-courier / aquilair-reflow）
 └── tests/                     # 插件基础设施测试
 ```
