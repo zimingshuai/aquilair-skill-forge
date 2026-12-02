@@ -7,6 +7,7 @@
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -610,7 +611,43 @@ def check_marketplaces() -> list[CheckResult]:
     ]
 
 
-# ===========四、报告与入口==========
+# ===========四、插件安装态巡检==========
+# STATE_PLUGIN_DIR：被模拟安装的插件目录（仓库相对）——宿主只安装 plugins/<插件>/ 目录
+STATE_PLUGIN_DIR = Path("plugins") / "skill-forge"
+
+
+def check_plugin_state_lint() -> CheckResult:
+    """把插件目录复制到系统临时目录，以插件根为仓库根跑巡检，断言安装态 0 ERROR。
+
+    宿主只安装插件目录——巡检豁免清单等运行时资产必须在插件目录内有一份，否则安装态巡检
+    会对元技能描述目标仓连接器的句子报 C9。全程在临时目录操作，不写仓库。
+
+    Returns:
+        断言结果——安装态巡检退出码为 0 即 PASS；副本构造失败或巡检非零退出记 FAIL 并附汇总行。
+    """
+    # label：断言标签（安装态系列）
+    label = "装a-插件安装态巡检0ERROR"
+    try:
+        with tempfile.TemporaryDirectory(prefix="infra-plugin-state-") as tmp:
+            # state_root：模拟宿主安装态的插件根目录（缓存目录与打包 zip 里只有插件目录本身）
+            state_root = Path(tmp) / "skill-forge"
+            shutil.copytree(
+                REPO_ROOT / STATE_PLUGIN_DIR, state_root,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.zip"),
+            )
+            # proc：以插件根为仓库根执行巡检（巡检入口取脚本上级目录为仓库根）
+            proc = subprocess.run(
+                [sys.executable, "tools/lint_skills.py"], cwd=state_root,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+            )
+            # summary：巡检汇总行（取报告里含「巡检汇总」的那一行）
+            summary = [line for line in proc.stdout.splitlines() if "巡检汇总" in line]
+            return CheckResult(label, proc.returncode == 0, summary[-1] if summary else (proc.stdout + proc.stderr)[-300:])
+    except (OSError, subprocess.SubprocessError) as exc:
+        return CheckResult(label, False, f"{type(exc).__name__}: {exc}")
+
+
+# ===========五、报告与入口==========
 
 def main() -> int:
     """对全部自动发现的技能执行断言并输出中文报告。
@@ -634,6 +671,12 @@ def main() -> int:
     # 市场清单校验：两份清单 (a)~(f) 断言并入同一报告流
     print("\n====市场清单====")
     for result in check_marketplaces():
+        status = "SKIP" if result.ok is None else ("PASS" if result.ok else "FAIL")
+        print(f"  {result.label}: {status} ({result.detail})")
+        failed = failed or result.ok is False
+    # 插件安装态巡检：宿主只安装插件目录，安装态巡检必须与仓库态同样 0 ERROR
+    print("\n====插件安装态====")
+    for result in [check_plugin_state_lint()]:
         status = "SKIP" if result.ok is None else ("PASS" if result.ok else "FAIL")
         print(f"  {result.label}: {status} ({result.detail})")
         failed = failed or result.ok is False

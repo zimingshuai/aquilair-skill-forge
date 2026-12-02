@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 市场清单 | `.codebuddy-plugin/marketplace.json` | 市场名 `aquilair-forge`，插件源指向 `./plugins/skill-forge`；WorkBuddy「添加市场源」认这个目录 |
 | 插件清单 | `plugins/skill-forge/.codebuddy-plugin/plugin.json` | `skills` / `agents` 显式数组登记（新增技能后重跑适配脚本自动续入） |
-| 运行时资产副本 | `plugins/skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md` | **插件自包含**：安装态（宿主缓存里只有插件目录）工具与评估协议直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
+| 运行时资产副本 | `plugins/skill-forge/tools/`（pack / lint / skill-eval-generator）+ `plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md` + `plugins/skill-forge/.mcp-crossref.json`（巡检 C9 跨仓提及豁免清单） | **插件自包含**：安装态（宿主缓存里只有插件目录）工具、评估协议与巡检豁免清单直接可用——由 `tools/sync_plugin_assets.py` 从仓库根同步，`--check` 防漂移 |
 | agent 扩展键 | `agents/aquilair-skill-smith.md` frontmatter | 补 `displayName` / `profession`（WorkBuddy Expert 扩展键）；通用 `name` / `description` 键原样保留，两宿主共存 |
 | 适配脚本 | `tools/adapt_workbuddy.py` | 幂等生成清单与 agent 扩展键（**不再注入 SKILL.md**——早期版本的仓库根锚点机制已删除，机器绝对路径不进版本库、宿主特定内容不污染宿主无关源文件） |
 
