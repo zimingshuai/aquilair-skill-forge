@@ -95,9 +95,13 @@
 
 ```
 aquilair-skill-forge/
-├── .claude-plugin/            # 市场清单（marketplace.json，市场名 aquilair-forge）
-├── plugins/skill-forge/       # 插件本体
-│   ├── .claude-plugin/ .zcode-plugin/ .codex-plugin/   # 三宿主插件清单
+├── .claude-plugin/            # 市场清单（marketplace.json，市场名 aquilair-forge；ZCode / Claude Code 市场源）
+├── .codebuddy-plugin/         # WorkBuddy 市场清单（marketplace.json，同名市场）——仓库根只放 marketplace.json，不放 plugin.json
+├── plugins/skill-forge/       # 插件本体（插件清单只在这一层，每个宿主一份、版本一致）
+│   ├── .zcode-plugin/         # ZCode 插件清单（plugin.json）
+│   ├── .claude-plugin/        # Claude Code 插件清单（plugin.json）
+│   ├── .codex-plugin/         # Codex 插件清单（plugin.json）
+│   ├── .codebuddy-plugin/     # WorkBuddy 插件清单（plugin.json，专家卡字段）
 │   ├── agents/                # Agent 人设（业务锻造师「天工」aquilair-skill-smith）
 │   └── skills/                # 3 元技能（authoring / skill-eval / knowledge-wiki）
 ├── evals/                     # 评估能力层：规范主本 + promptfoo 框架（数据层在 hub 仓）

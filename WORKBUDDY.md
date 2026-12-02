@@ -33,7 +33,7 @@ python tools/adapt_workbuddy.py         # 2. 生成 WorkBuddy 清单与 agent �
 ```bash
 git pull                                  # 上游技能或工具链更新
 python tools/sync_plugin_assets.py        # 重新同步运行时资产副本
-python tools/adapt_workbuddy.py           # 重新对齐清单与 agent 键（版本号跟 .zcode-plugin 同源）
+python tools/adapt_workbuddy.py           # 重新对齐清单与 agent 键（版本号读 .claude-plugin/plugin.json，四宿主清单同版本）
 python tools/sync_plugin_assets.py --check  # 只校验：副本漂移退出码 1
 python tools/adapt_workbuddy.py --check   # 只校验：清单漂移退出码 1
 python tools/lint_skills.py               # 巡检必须仍为 0 ERROR（仓库根跑；插件根跑同样支持）
