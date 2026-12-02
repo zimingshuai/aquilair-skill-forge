@@ -7,6 +7,10 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-02.2（2026-12-02 13:59）｜1 commits
+- `17ab435` refactor(forge): 评估技能改名 aquilair-eval-diagnostics → aquilair-skill-eval 并合并插件顶层 evals/（README 副本挪入技能 evals/ 与评估双件并列，顶层目录退役，同步项同步更新）；knowledge-wiki 移除知识库溯源问答节（知识库只服务锻造，用户裁决）；command 工件放开为可多项（配套独立技能 zip 打包）
+> 要点：评估技能改名 aquilair-skill-eval 并合并插件顶层 evals/；knowledge-wiki 移除溯源问答节（知识库只服务锻造）；command 工件可多项
+
 ## push/2026-12-02.1（2026-12-02 13:41）｜1 commits
 - `3d2856b` chore(knowledge): 知识库快照同步退役——hub 仓不再持有 aquilair-knowledge 快照（sync_knowledge.py 退役）；知识库主本只在本仓维护、不进业务仓（skill-smith 人设与 authoring 流水线口径联动）；业务锻造师升 0.3.4（插件目录内技能文件变更）
 > 要点：知识库快照同步退役（sync_knowledge 退役，主本只在本仓）；业务锻造师升 0.3.4
