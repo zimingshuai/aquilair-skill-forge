@@ -16,11 +16,11 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 
 | 端 | 零件 | 所在处 | 职责 |
 | --- | --- | --- | --- |
-| 生产端（本技能） | `skills/aquilair-skill-authoring/` | 本仓库（skill-forge 插件） | 六步流水线：立项→实测→划界→模板→接线→验收 |
+| 生产端（本技能） | `skills/aquilair-skill-authoring/` | 本仓库（aquilair-skill-forge 插件） | 六步流水线：立项→实测→划界→模板→接线→验收 |
 | 验收端 | `tools/skill-eval-generator/` | 本仓库 tools/ | 按目标技能结构特征生成四类题型草稿（人工复核后转正） |
-| 迭代端 | `skills/aquilair-skill-eval/` | 本仓库（skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
+| 迭代端 | `skills/aquilair-skill-eval/` | 本仓库（aquilair-skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
 | 使用端 | 各业务专家包的 `skills/` | aquilair-business-hub 仓库 `plugins/<专家包>/skills/` | 终端业务问答由业务技能直接承接：宿主按 description 触发，同项目多场景由插件 agent 挂载表覆盖，不设路由技能 |
-| 知识端 | `skills/aquilair-knowledge-wiki/` | 本仓库（skill-forge 插件） | 域知识库摄取/查询/再摄取，为第 1/2 步供料 |
+| 知识端 | `skills/aquilair-knowledge-wiki/` | 本仓库（aquilair-skill-forge 插件） | 域知识库摄取/查询/再摄取，为第 1/2 步供料 |
 | 评估能力 | `evals/`（运行协议 + promptfoo 框架） | 本仓库 | 用例规范、采样纪律、L3 自动化框架（用例数据随被测技能在 hub 仓库） |
 | 分发 | `tools/pack_skill.py` | 本仓库 tools/ | 技能目录打包 zip（平台要求 SKILL.md 位于 zip 根目录） |
 | 巡检 | `tools/lint_skills.py` | 本仓库 tools/ | 技能资产定期体检：机检接线/引用/行数出报告；语义项走人工清单（见 references/lint.md） |
