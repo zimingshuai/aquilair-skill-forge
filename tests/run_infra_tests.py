@@ -294,6 +294,8 @@ ENTRY_MATCHED_FIELDS = (
 FORBIDDEN_ROOT_DIRS = (".claude-plugin",)
 # FORBIDDEN_PLUGIN_DIRS：插件目录内不得存在的范围外清单目录（插件清单只留 .zcode-plugin 与 .codebuddy-plugin）
 FORBIDDEN_PLUGIN_DIRS = (".claude-plugin", ".codex-plugin")
+# PLUGIN_SHARED_FIELDS：同一插件的两宿主插件清单必须相等的字段（WorkBuddy 清单由 ZCode 清单生成，两侧分别手改即漂移）
+PLUGIN_SHARED_FIELDS = ("name", "version", "license", "keywords")
 
 
 def _load_json_object(path: Path) -> tuple[dict | None, str]:
@@ -388,8 +390,8 @@ def _check_market_entries(host: str, payload: dict | None, load_error: str) -> C
             problems.append(f"{where} 不是对象")
             continue
         problems.extend(f"{where} 缺字段 {field}" for field in ENTRY_REQUIRED_FIELDS if field not in entry)
-        if host == "workbuddy" and ENTRY_STRICT_FIELD not in entry:
-            problems.append(f"{where} 缺 {ENTRY_STRICT_FIELD}")
+        if host == "workbuddy" and entry.get(ENTRY_STRICT_FIELD) is not True:
+            problems.append(f"{where} {ENTRY_STRICT_FIELD} 须显式为 true")
         if not isinstance(entry.get("source"), str):
             problems.append(f"{where} source 必须是字符串")
         keywords_value = entry.get("keywords")
@@ -546,11 +548,44 @@ def _check_no_foreign_dirs() -> CheckResult:
     return CheckResult(label, not leftovers, f"存在范围外清单目录: {leftovers}" if leftovers else "无范围外清单目录")
 
 
-def check_marketplaces() -> list[CheckResult]:
-    """对两份市场清单执行 (a)~(f) 全部断言并汇总结果。
+def _check_plugin_manifests_consistent() -> CheckResult:
+    """断言 (g)：同一插件的两宿主插件清单关键字段相等（name / version / license / keywords）。
+
+    WorkBuddy 插件清单由适配脚本从 ZCode 清单生成；两侧被分别手改时，只有这条断言能发现漂移。
 
     Returns:
-        逐条断言结果列表——(a)~(d) 按宿主各一条、(e)(f) 各一条；
+        断言结果（失败详情指名插件、字段与两侧取值）。
+    """
+    label = "清g-两宿主插件清单一致"
+    problems = []
+    # shared_dirs：同时带两宿主插件清单的插件目录（只有这些插件才有两侧可比）
+    shared_dirs = sorted(set(discover_manifest_plugin_dirs("zcode")) & set(discover_manifest_plugin_dirs("workbuddy")))
+    for dir_name in shared_dirs:
+        # manifests：该插件两宿主插件清单的解析结果（key 为宿主标识）
+        manifests: dict[str, dict | None] = {}
+        for host in MARKET_HOSTS:
+            payload, load_error = _load_json_object(
+                REPO_ROOT / "plugins" / dir_name / PLUGIN_MANIFEST_DIRS[host] / "plugin.json"
+            )
+            if payload is None:
+                problems.append(f"plugins/{dir_name} {host} 插件清单不可用: {load_error}")
+            manifests[host] = payload
+        if any(payload is None for payload in manifests.values()):
+            continue
+        problems.extend(
+            f"plugins/{dir_name} 字段 {field} zcode={manifests['zcode'].get(field)!r} "
+            f"workbuddy={manifests['workbuddy'].get(field)!r} 不一致"
+            for field in PLUGIN_SHARED_FIELDS
+            if manifests["zcode"].get(field) != manifests["workbuddy"].get(field)
+        )
+    return CheckResult(label, not problems, "；".join(problems) or f"{len(shared_dirs)} 个插件两宿主清单关键字段逐项一致")
+
+
+def check_marketplaces() -> list[CheckResult]:
+    """对两份市场清单执行 (a)~(g) 全部断言并汇总结果。
+
+    Returns:
+        逐条断言结果列表——(a)~(d) 按宿主各一条、(e)(f)(g) 各一条；
         单条失败不阻断后续断言，依赖前置的断言如实记 FAIL。
     """
     # manifests / load_errors：各宿主市场清单解析结果与加载失败说明
@@ -571,6 +606,7 @@ def check_marketplaces() -> list[CheckResult]:
         _check_entry_vs_manifest("workbuddy", manifests["workbuddy"], load_errors["workbuddy"]),
         _check_cross_market(manifests),
         _check_no_foreign_dirs(),
+        _check_plugin_manifests_consistent(),
     ]
 
 
