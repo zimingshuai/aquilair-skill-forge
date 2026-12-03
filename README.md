@@ -70,7 +70,8 @@
 - **基础设施测试**：`python tests/run_infra_tests.py`（发布前，断言插件结构与分发 zip 规范）；
 - **打包验证**：`python tools/pack_skill.py <技能名>`（SKILL.md 位于 zip 根、知识库随包）；
 - **插件资产同步自检**：`python tools/sync_plugin_assets.py --check`（插件内运行时副本与仓库根源漂移检查——源改了副本没同步即拦截）；
-- **宿主适配自检**：`python tools/adapt_workbuddy.py --check`（两份市场清单、WorkBuddy 插件清单、agent 扩展键漂移检查）。
+- **宿主适配自检**：`python tools/adapt_workbuddy.py --check`（两份市场清单、WorkBuddy 插件清单、agent 扩展键漂移检查）；
+- **本机刷新链路测试**：`python tests/run_workbuddy_refresh_tests.py`（发布前；在隔离的临时用户目录里跑配置加载、缺配置拒绝与端到端装配，不碰本机 WorkBuddy）。
 
 ### 远程一致性（release-publish.json）
 
@@ -88,6 +89,14 @@
 
 一键安装链接不在自动范围内：新安装包上传后需人工在 WorkBuddy 重新分享，再把新链接更新到主文档 3.2 节。
 
+### WorkBuddy 本机刷新链路（本机配置不入库）
+
+`tools/release/` 下另有三个脚本把三仓的专家包装配进本机 WorkBuddy：`refresh_aquilair.py`（总入口，也是三仓 `pre-push` 钩子在推 **v 发版标签**时调用的刷新脚本）、`install_aquilair_workbuddy.py`（本体锻造师与业务锻造师两个单专家包）、`install_aquilair_team.py`（hub 四个业务专家包，校验时带上 hub 仓的行为口径闸门）。三个脚本随本仓受 git 管理，发版链技能 `aquilair-release` 的 `scripts/` 即指向 `tools/release/` 的目录联接。
+
+机器特定值一律读本机配置 `~/.workbuddy/aquilair-tools/config.ini`（样例 `tools/release/workbuddy-refresh.example.ini`）：`[local]` 节的 `workspace` 是三个源仓库所在的本地工作区根目录，`workbuddy_user_id` 是 WorkBuddy 当前用户的专家库 id（`~/.workbuddy/experts/custom/` 下的目录名）。配置文件不进任何仓库；文件缺失、无法解析或缺字段时脚本直接拒绝执行并指名原因，不用默认值兜底。安装前备份（`backup/`）与装配暂存（`.stage*/`）同样写在 `~/.workbuddy/aquilair-tools/`，不写仓库。
+
+维护命令（在本仓运行）：`python tools/release/refresh_aquilair.py --status` 只对比版本；无参刷新一次；`--install-hooks` 重建三仓的发版门控钩子，须用 WorkBuddy 自带的 Python 运行（钩子里的解释器路径取自执行命令的解释器）。换电脑：clone 三仓 → 按样例新建本机配置 → 用 WorkBuddy 自带的 Python 跑 `--install-hooks`。
+
 ## 目录结构
 
 ```
@@ -103,8 +112,8 @@ aquilair-skill-forge/
 ├── evals/                     # 评估能力层：规范主本 + promptfoo 框架（数据层在 hub 仓）
 ├── aquilair-knowledge/        # 知识库主本：sources/ 溯源区 + research/ 调研决策
 ├── tools/                     # pack_skill 打包 / lint_skills 巡检 / skill-eval-generator 用例生成
-├── tools/release/             # 发布链：推送记录 / 发版 / 双远程一致 / 发版同步飞书（同事改动回流在 hub 仓回流卡：reflow-courier / aquilair-reflow）
-└── tests/                     # 插件基础设施测试
+├── tools/release/             # 发布链：推送记录 / 发版 / 双远程一致 / 发版同步飞书 / 本机 WorkBuddy 刷新三脚本（配置样例 workbuddy-refresh.example.ini；同事改动回流在 hub 仓回流卡：reflow-courier / aquilair-reflow）
+└── tests/                     # 插件基础设施测试 / 发布工具测试 / 本机刷新链路测试
 ```
 
 技能格式符合 [Agent Skills 开放标准](https://agentskills.io)。
