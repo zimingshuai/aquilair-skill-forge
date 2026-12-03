@@ -22,9 +22,10 @@ plugins/aquilair-skill-forge/skills/aquilair-skill-authoring/references/lint.md 
   C10 业务技能 references 含出处标注（来源：/出处，新纪律渐进达标）
   C11 域知识库健康检查（aquilair-knowledge/sources/ 每域：编译层三件齐
       ——glossary/index/log，且编译层页面含出处标注；无来源页面即发现，代码判定）
-  C12 WorkBuddy 技能登记完整性（每个插件的 WorkBuddy 清单 skills 数组、清单 agents 登记的每个人设的
-      frontmatter skills 列表，都与该插件 skills/ 目录双向一致；清单 agents 数组与 agents/ 目录双向一致——
-      枚举型登记漏一项即装包缺技能、专家不挂载或专家卡不出；ZCode 清单按目录声明，无需登记）
+  C12 WorkBuddy 技能登记完整性（每个插件的 WorkBuddy 清单 skills 数组与该插件 skills/ 目录双向一致；
+      清单 agents 登记的人设若声明了 frontmatter skills 列表，须与技能目录双向一致——未声明不报错，
+      写不写由人设作者按角色定；清单 agents 数组与 agents/ 目录双向一致——枚举型登记漏一项即
+      装包缺技能或专家卡不出；ZCode 清单按目录声明，无需登记）
   C13 规范合规（agentskills.io 开放规范，2026-11-03 上收为出厂标准）：
       name 精查（≤64 字符/无大写/无首尾连字符/无连续连字符——C1 只查与目录名一致）、
       description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射、
@@ -449,7 +450,7 @@ def _has_frontmatter(text: str) -> bool:
 
 
 def _read_persona_skills(text: str) -> tuple[bool, set[str]]:
-    """读取 agent 人设 frontmatter 的 skills 列表（WorkBuddy 挂载技能声明）。
+    """读取 agent 人设 frontmatter 的 skills 列表（声明了才核对与技能目录的一致性）。
 
     Args:
         text: agent 人设全文。
@@ -481,7 +482,7 @@ def _read_persona_skills(text: str) -> tuple[bool, set[str]]:
 
 
 def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[str, str, str]]) -> None:
-    """C12 WorkBuddy 技能登记巡检：清单与人设的枚举型登记均与技能目录双向一致。
+    """C12 WorkBuddy 技能登记巡检：清单的枚举型登记、人设声明的 skills 列表均与技能目录双向一致。
 
     Args:
         plugins: collect_plugins 返回的插件清单读取结果列表。
@@ -515,7 +516,7 @@ def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[st
         present_agents = {f"./agents/{path.name}" for path in sorted((plugin.path / "agents").glob("*.md")) if _has_frontmatter(path.read_text(encoding="utf-8"))}
         for missing in sorted(present_agents - listed_agents):
             issues.append((LEVEL_ERROR, "C12", f"WorkBuddy 插件清单漏登记人设 {missing}（agents 为枚举型数组）：{plugin.label}"))
-        #   每个人设的 frontmatter skills 列表（WorkBuddy 挂载技能声明）须与技能目录双向一致
+        #   人设的 frontmatter skills 列表：未声明不报错（写不写由人设作者按角色定），声明了须与技能目录双向一致
         for agent_rel in sorted(present_agents | listed_agents):
             agent_path = plugin.path / agent_rel
             if not agent_path.is_file():
@@ -523,7 +524,6 @@ def check_workbuddy_skills(plugins: list[PluginManifests], issues: list[tuple[st
                 continue
             has_skills, persona_skills = _read_persona_skills(agent_path.read_text(encoding="utf-8"))
             if not has_skills:
-                issues.append((LEVEL_ERROR, "C12", f"人设 {agent_rel} 缺 skills 列表（WorkBuddy 挂载技能声明，枚举型）：{plugin.label}"))
                 continue
             for missing in sorted(actual - persona_skills):
                 issues.append((LEVEL_ERROR, "C12", f"人设 {agent_rel} 的 skills 列表漏登记技能 {missing}：{plugin.label}"))

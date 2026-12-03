@@ -7,8 +7,8 @@ homepage、license、keywords 的唯一事实源）。
   1. marketplace.json                                  # ZCode 市场清单（仓库根，ZCode 原生读取位置）
   2. .codebuddy-plugin/marketplace.json                # WorkBuddy 市场清单（市场名 aquilair-forge）
   3. plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json # WorkBuddy 插件清单（skills 目录 + agents 人设）
-  4. agents/*.md 的 WorkBuddy Expert 扩展键（displayName / profession 缺则补；skills 列表按技能目录生成——
-     技能目录的派生物，漂移即重写；通用 name/description 键保留不动）
+  4. agents/*.md 的 WorkBuddy Expert 扩展键（displayName / profession 缺则补；skills 键不生成、不改写——
+     两宿主语义不同，写不写由人设作者按角色决定；通用 name/description 键保留不动）
 
 用法：
   python tools/adapt_workbuddy.py           # 生成 / 更新（就地写入）
@@ -62,8 +62,6 @@ AGENT_FRONTMATTER = {
     "displayName": "业务锻造师·天工（Skill Smith）",
     "profession": "Aquilair 技能工厂总师 ｜ Aquilair Skill Factory Master",
 }
-# AGENT_SKILLS_KEY：人设 frontmatter 的 WorkBuddy 挂载技能声明键（值 = 插件 skills/ 目录的技能名列表——派生物，漂移即重写）
-AGENT_SKILLS_KEY = "skills"
 # AGENT_NAME：专家卡对应的 agent 人设名（agents/ 下唯一人设）
 AGENT_NAME = "aquilair-skill-smith"
 # EXPERT_META：专家卡字段（对齐 my-experts 市场内 fde 等专家插件的既有惯例）。
@@ -180,7 +178,7 @@ def assert_no_foreign_manifests(plugin_dir: Path) -> None:
 
 # ===========三、agent 扩展键===========
 def list_skill_names(plugin_dir: Path) -> list[str]:
-    """列出插件 skills/ 目录下的技能名（WorkBuddy 清单 skills 数组与人设 skills 列表共用的唯一事实源）。
+    """列出插件 skills/ 目录下的技能名（WorkBuddy 插件清单 skills 数组的唯一事实源）。
 
     Args:
         plugin_dir: 插件根目录路径。
@@ -190,16 +188,15 @@ def list_skill_names(plugin_dir: Path) -> list[str]:
     return sorted(p.name for p in (plugin_dir / "skills").iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
-def ensure_agent_frontmatter(text: str, skill_names: list[str]) -> str:
-    """为 agent 人设补齐 WorkBuddy Expert 扩展键，并把 skills 列表对齐到技能目录。
+def ensure_agent_frontmatter(text: str) -> str:
+    """为 agent 人设补齐 WorkBuddy Expert 扩展键。
 
-    displayName / profession 缺则补、已存在不动；skills 列表是技能目录的派生物——人设不手工
-    维护第二份技能清单：缺则补，已有但与技能目录不一致则整行重写（流式列表，与 hub 专家包
-    人设同形；块式多行列表一并折叠为单行）。
+    displayName / profession 缺则补、已存在不动。skills 键不生成、不改写、不删除：它两宿主都读
+    而语义不同（WorkBuddy 按启动预加载处理，ZCode 按子智能体技能白名单处理），写不写由人设
+    作者按角色决定，本脚本不做派生。
 
     Args:
         text: agent 人设全文。
-        skill_names: 插件 skills/ 目录下的技能名（list_skill_names 的结果）。
     Returns:
         变换后的全文；无 frontmatter 或未闭合时原文返回。
     """
@@ -211,20 +208,9 @@ def ensure_agent_frontmatter(text: str, skill_names: list[str]) -> str:
     except StopIteration:
         return text
     fm_lines = lines[1:fm_close]  # frontmatter 内部行（不含两条分隔线）
-    #   1. 缺则补的扩展键（已存在的键不动）
+    #   缺则补的扩展键（已存在的键不动）
     present_keys = {line.partition(":")[0] for line in fm_lines}
     fm_lines += [f"{key}: {value}\n" for key, value in AGENT_FRONTMATTER.items() if key not in present_keys]
-    #   2. skills 列表：技能目录的派生物——缺则追加，已有（含块式续行）则整体替换为按技能目录生成的单行
-    skills_line = f"{AGENT_SKILLS_KEY}: [{', '.join(skill_names)}]\n"
-    start = next((i for i, line in enumerate(fm_lines) if line.startswith(f"{AGENT_SKILLS_KEY}:")), None)
-    if start is None:
-        fm_lines.append(skills_line)
-    else:
-        # end：skills 键在 frontmatter 内的结束行（下一行顶格即结束；缩进行是块式列表的续行）
-        end = start + 1
-        while end < len(fm_lines) and fm_lines[end][:1] in (" ", "\t"):
-            end += 1
-        fm_lines[start:end] = [skills_line]
     return "".join(lines[:1] + fm_lines + lines[fm_close:])
 
 
@@ -362,12 +348,10 @@ def collect_targets(repo_root: Path) -> list[tuple[Path, str, bool]]:
     #   1. 防回流守卫：两宿主结构不允许 .claude-plugin / .codex-plugin 目录
     assert_no_foreign_manifests(plugin_dir)
     targets: list[tuple[Path, str, bool]] = []
-    #   2. agent 人设：补 WorkBuddy Expert 扩展键并对齐 skills 列表（skills 列表为技能目录派生物——漂移即重写）
-    # skill_names：插件 skills/ 目录的技能名列表（人设 skills 列表的生成依据）
-    skill_names = list_skill_names(plugin_dir)
+    #   2. agent 人设：补 WorkBuddy Expert 扩展键（skills 键不派生——写不写由人设作者按角色决定）
     for path in sorted(plugin_dir.glob("agents/*.md")):
         text = path.read_text(encoding="utf-8")
-        targets.append((path, ensure_agent_frontmatter(text, skill_names), True))
+        targets.append((path, ensure_agent_frontmatter(text), True))
     #   3. 两份市场清单 + WorkBuddy 插件清单：同一生成机制，宿主差异用参数区分
     for rel, payload in (
         (Path("marketplace.json"), build_marketplace(repo_root, HOST_ZCODE)),
