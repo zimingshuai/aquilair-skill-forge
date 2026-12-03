@@ -7,6 +7,32 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-03.1（2026-12-03 14:52）｜23 commits
+- `b2c35ff` Merge branch 'feat/two-host-marketplaces' into main（两宿主插件结构规范落地——市场清单按宿主落位、插件目录统一为 aquilair-skill-forge、巡检 C7 与 C12、许可证 MIT、评估题型六类、天工人设薄壳化）
+- `c36ed11` refactor(plugin): 天工人设去掉 skills 声明与挂载技能表并同步规范模板与说明#0
+- `52dd9fd` refactor(tools): 适配脚本不再生成人设 skills 列表且巡检 C12 改为声明才核对#0
+- `9246acf` refactor(plugin): 天工人设瘦身为薄壳——行为条款归技能，交付沟通纪律沉淀迭代手册#0
+- `e77ca25` fix(docs): 更正人设 skills 的宿主语义——两宿主都读，WorkBuddy 预加载而 ZCode 作白名单#0
+- `3ab0f6f` chore(skills): 评估题型口径统一为六类#0
+- `a9fc7ea` chore(license): 许可证统一为 MIT——清单字段、技能与模板声明、许可证文件随包分发并沉淀结构规范#0
+- `f9cc914` chore(docs): 语义巡检收尾——落点计数、人设注释、C12 与 metadata 口径对齐#0
+- `e2abee8` chore(docs): 面向使用者的文本统一插件简称为 aquilair-skill-forge#0
+- `3f6fd81` feat(skills): 技能文本消歧并补元技能版本号与规范解耦说明#0
+- `f0844fa` feat(lint): 巡检 C12 扩展到人设 skills 列表与 agents 登记#0
+- `12b92cb` feat(adapt): 适配脚本按技能目录生成人设 skills 列表并补齐人设扩展键#0
+- `7e81bf8` refactor(plugin): 插件目录统一为 aquilair-skill-forge 并更新全部路径引用#0
+- `88a8f6f` feat(skills): 技能沉淀插件与仓库结构规范并清理过时的接线表述#0
+- `73fd06f` fix(lint): 巡检豁免清单纳入运行时资产同步表使插件安装态巡检恢复零错误#0
+- `ca872b3` feat(lint): 巡检 C7 改为插件分发结构校验且 C12 按插件目录核对清单登记#0
+- `03b9183` chore(docs): 人设规范表述与目录图按两宿主现状收敛#0
+- `b06e165` test(infra): 市场清单断言补严——strict 须显式为 true；新增两宿主插件清单关键字段一致断言#0
+- `586855e` fix(marketplace): 适配脚本事实源缺失即报错——license 与 keywords 改为直接取 ZCode 插件清单，不再设第二份常量#0
+- `5614ae3` chore(docs): 文档对齐两宿主现状——安装表只留 ZCode 与 WorkBuddy、目录结构图两份市场清单、版本事实源改读 ZCode 插件清单#0
+- `ae592dd` feat(tests): 市场清单校验断言落地——基础设施测试新增两份清单齐全、集合与字段一致、范围外清单拦截，用例校验仓库根标记改为根目录市场清单#0
+- `b790820` feat(marketplace): 清单按宿主落位——根 ZCode 市场与 WorkBuddy 市场两份清单由适配脚本生成，插件清单以 ZCode 清单为唯一事实源#0
+- `605469f` chore(docs): 修正清单层级描述——根层只放市场清单、插件清单逐宿主列出、版本事实源写明#0
+> 要点：两宿主插件结构规范落地：ZCode 市场清单落仓库根、WorkBuddy 清单落 .codebuddy-plugin，插件目录统一为 plugins/aquilair-skill-forge；巡检新增 C7 分发结构与 C12 技能登记（人设 skills 声明了才核对）；许可证统一 MIT 并随包分发；评估题型统一六类；天工人设瘦身为薄壳且不声明 skills，适配脚本不再生成人设 skills；结构规范沉淀进技能 plugin-structure.md
+
 ## push/2026-12-02.3（2026-12-02 15:54）｜1 commits
 - `e4df660` chore(manifest): ZCode 清单补 license / keywords / homepage（对齐 ZCode 插件规范建议字段）
 > 要点：ZCode 清单补齐建议字段
