@@ -7,6 +7,12 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-03.2（2026-12-03 16:09）｜3 commits
+- `05f2a41` Merge branch 'feat/release-workbuddy-refresh' into main（本机 WorkBuddy 刷新链路三个脚本入库并配置化——配置加载模块与本机配置样例、备份与暂存改写运行态目录、隔离环境的刷新链路测试与 README 登记）
+- `a2e8712` chore(docs): README 登记本机 WorkBuddy 刷新链路、本机配置与刷新链路测试入口#0
+- `a0228b7` feat(release): 本机 WorkBuddy 刷新链路三个脚本入库并配置化——新增配置加载模块与本机配置样例；机器特定值改读本机配置、备份与暂存改写运行态目录；新增隔离环境的刷新链路测试#0
+> 要点：本机 WorkBuddy 刷新链路入库并配置化：三个刷新脚本收进 tools 下的 release 目录，新增配置加载模块与本机配置样例（本机配置不入库，缺失即拒绝执行）；备份与暂存改写运行态目录；新增隔离环境的刷新链路测试；README 登记配置说明与测试入口
+
 ## push/2026-12-03.1（2026-12-03 14:52）｜23 commits
 - `b2c35ff` Merge branch 'feat/two-host-marketplaces' into main（两宿主插件结构规范落地——市场清单按宿主落位、插件目录统一为 aquilair-skill-forge、巡检 C7 与 C12、许可证 MIT、评估题型六类、天工人设薄壳化）
 - `c36ed11` refactor(plugin): 天工人设去掉 skills 声明与挂载技能表并同步规范模板与说明#0
