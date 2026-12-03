@@ -45,7 +45,7 @@
 
 `license` 一律写 SPDX 标识符 `MIT`（Aquilair 三仓统一，不写说明文字），技能 SKILL.md frontmatter 的 `license` 同写 `MIT`。仓库根 `LICENSE` 是许可全文主本；MIT 要求分发的副本携带版权与许可声明，而宿主只安装插件目录——所以每个插件目录放一份逐字节一致的 `LICENSE` 副本随包走：有同步脚本的仓库登记进同步表（`tools/sync_plugin_assets.py`），没有的由分发门禁断言比对。
 
-agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`——`skills` 是 WorkBuddy 的挂载技能声明（枚举型，漏登记专家就不挂载该技能），ZCode 侧技能系统自动发现；字段映射见 hub 仓 README「人设与宿主接入」一节。**人设与技能解耦**：`skills` 列表是技能目录的派生物——由适配脚本按 `skills/` 目录生成（漂移即重写），巡检 C12 核对，不手工另维护；人设正文只列技能名与一句覆盖，不复述技能行为。
+agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`。`skills` 两宿主都读，语义不同——WorkBuddy 按**启动时预加载**处理，ZCode 按子智能体的**技能白名单**处理（声明了就只见、只能加载这几个技能，不声明则继承全部）；列表是技能目录的派生物，由适配脚本按 `skills/` 目录生成（漂移即重写），巡检 C12 核对，不手工另维护。**人设与技能解耦**：人设正文只写身份、边界与技能不承载的通用操守，不复述技能里的铁律、流程与输出规范（重复即多一处漂移面）；字段映射见 hub 仓 README「人设与宿主接入」一节。
 
 ## 三、市场清单与条目
 

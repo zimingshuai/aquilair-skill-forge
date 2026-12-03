@@ -10,7 +10,7 @@ description: {{宿主 agent 注册接口的最小触发声明——中英触发�
      有意省略 tools 与 model——继承宿主全部工具与会话模型。
      一项目一 agent：同项目多场景技能全部列进挂载表，不出多个 agent。
      WorkBuddy 扩展键（displayName / profession / maxTurns / skills）在接线步按 hub 专家包人设的写法补；
-     其中 skills 列表是技能目录的派生物——由适配脚本生成、巡检 C12 核对，不手工另维护（人设与技能解耦）。 -->
+     其中 `skills` 两宿主都读——WorkBuddy 按启动预加载处理，ZCode 按子智能体技能白名单处理；skills 列表是技能目录的派生物——由适配脚本生成、巡检 C12 核对，不手工另维护（人设与技能解耦）。 -->
 
 # {{顾问中文职位}} - 天鹰（Aquilair）
 
