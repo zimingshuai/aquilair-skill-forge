@@ -94,6 +94,7 @@
 aquilair-skill-forge/
 ├── marketplace.json           # ZCode 市场清单（仓库根，ZCode 原生位置；市场名 aquilair-forge）
 ├── .codebuddy-plugin/         # WorkBuddy 市场清单（marketplace.json，同名市场）——仓库根只放 marketplace.json，不放 plugin.json
+├── LICENSE                    # MIT 许可证全文（主本；插件目录内副本随包分发）
 ├── plugins/aquilair-skill-forge/  # 插件本体（目录名 = 清单 name；插件清单只在这一层，每个宿主一份、版本一致）
 │   ├── .zcode-plugin/         # ZCode 插件清单（plugin.json，插件版本的唯一事实源）
 │   ├── .codebuddy-plugin/     # WorkBuddy 插件清单（plugin.json，专家卡字段）
@@ -107,3 +108,7 @@ aquilair-skill-forge/
 ```
 
 技能格式符合 [Agent Skills 开放标准](https://agentskills.io)。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 ElitesLand Aquilair

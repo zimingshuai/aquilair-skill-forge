@@ -15,7 +15,7 @@
     "knowledge-wiki"
   ],
   "category": "开发工具",
-  "license": "Proprietary — Aquilair 内部分发，仅限公司内网使用",
+  "license": "MIT",
   "skills": [
     "./skills/aquilair-knowledge-wiki",
     "./skills/aquilair-skill-authoring",

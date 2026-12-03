@@ -1,7 +1,7 @@
 ---
 name: aquilair-skill-eval
 description: Aquilair 技能评估失败自诊断（元技能）。Use when the user asks about 评估回归为什么失败、FAIL 用例归因、疑似误判复核、transcripts 轨迹分析——any task about diagnosing failed eval cases or reviewing suspicious verdicts. 读取评估报告与 transcripts 轨迹，对照用例定义与目标技能铁律，给出带证据的失败归因与反哺建议；不用于直接跑评估——not for running evaluations.
-license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+license: MIT
 metadata:
   author: Aquilair Team
   version: "0.3.4"

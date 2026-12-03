@@ -25,7 +25,7 @@
 ---
 name: <kebab-case-技能名，必须与目录名一致——规范精查：≤64 字符、小写字母数字与连字符、无首尾/连续连字符>
 description: <一句话中文定位>。Use when the user asks about <中文触发关键词枚举>——any question about <English keywords>. 数据来自 MCP 服务 <服务名>（<只读 / 含写操作，须走确认卡>）。仅限业务问答：<开发类请求不属于本技能>——not for development tasks like <典型开发请求>, even if the topic involves <业务主题>.  # ≤1024 字符（lint C13）
-license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+license: MIT  # SPDX 标识符，Aquilair 三仓统一；许可全文见仓库根 LICENSE
 compatibility: <环境依赖一句话，≤500 字符>  # 凡依赖 MCP/内网/特定宿主即必写——缺了跨宿主装上即坏且无从诊断
 metadata:  # 值一律字符串；author / version / workspace 标配，reasoning_modes / reviewed_on 按骨架出厂的技能才带
   author: Aquilair Team

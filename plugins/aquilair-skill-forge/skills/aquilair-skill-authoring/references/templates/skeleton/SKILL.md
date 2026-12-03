@@ -1,7 +1,7 @@
 ---
 name: {{kebab-case-技能名-与目录一致}}
 description: {{一句话中文定位}}。Use when the user asks about {{中文触发关键词枚举——同义/口语说法都放}}——any question about {{English keywords}}. 数据来自 MCP 连接器 {{连接器名}}（workspace：{{项目名}}，{{只读/含写工具须走确认卡}}）。仅限业务问答：{{开发类请求不属于本技能}}——not for development tasks like {{典型开发请求}}, even if the topic involves {{业务主题}}.
-license: Proprietary — Aquilair 内部分布，仅限公司内网使用
+license: MIT
 compatibility: {{环境依赖一句话：需 MCP 连接器可达（公司内网端点，宿主首连 OAuth）；触发动作另需本体项目处于已发布态}}
 metadata:
   author: Aquilair Team

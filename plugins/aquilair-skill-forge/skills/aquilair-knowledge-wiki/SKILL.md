@@ -1,7 +1,7 @@
 ---
 name: aquilair-knowledge-wiki
 description: Aquilair 域知识库技能——喂文档建知识库、知识溯源问答、再摄取驱动迭代。Use when 用户上传业务文档/操作手册/调研文档或提供新 MCP 地址要求摄取编译知识库、询问域术语/实体/口径出处做知识库溯源问答、新文档或 MCP 服务变更需要再摄取更新知识库时使用。not for：开发或修改技能本身（走 aquilair-skill-authoring 六步流水线）、终端供应链业务问答（库存诊断/调拨执行/数据交付走对应业务技能）。
-license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+license: MIT
 metadata:
   author: Aquilair Team
   version: "0.3.4"

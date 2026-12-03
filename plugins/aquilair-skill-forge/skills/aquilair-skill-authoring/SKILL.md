@@ -1,7 +1,7 @@
 ---
 name: aquilair-skill-authoring
 description: Aquilair 技能工厂主技能（元技能）——从 0 到 1 开发新技能的六步流水线。Use when the user asks about 开发、新建或改进 Aquilair 技能，把重复工作流固化为技能，写或修改 SKILL.md 与 references，新业务域接入技能工厂——any task about creating, improving, or iterating an Aquilair skill. 仅供技能开发者使用，终端业务问答不经过本技能——not for answering end-user business questions (inventory, transfer, data delivery).
-license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+license: MIT
 metadata:
   author: Aquilair Team
   version: "0.3.4"

@@ -7,6 +7,7 @@
 ```text
 <仓库根>/
 ├── marketplace.json                  # ZCode 市场清单
+├── LICENSE                           # MIT 许可证全文（主本）
 ├── .codebuddy-plugin/
 │   └── marketplace.json              # WorkBuddy 市场清单
 ├── .mcp.json                         # MCP 配置主本（需要 MCP 的仓库才有）
@@ -15,6 +16,7 @@
     └── <插件目录>/
         ├── .zcode-plugin/plugin.json      # ZCode 插件清单（版本事实源）
         ├── .codebuddy-plugin/plugin.json  # WorkBuddy 插件清单（进 WorkBuddy 市场的插件才有）
+        ├── LICENSE                        # 许可证副本（与仓库根逐字节一致，随包分发）
         ├── .mcp.json                      # MCP 配置（需要 MCP 的插件才有，随包分发）
         ├── agents/<agent名>.md            # 人设薄壳，一项目一个
         ├── avatars/<头像文件>             # 专家包头像（文件名与 WorkBuddy 清单 avatar 字段一致）
@@ -40,6 +42,8 @@
 | `mcpServers` | `"./.mcp.json"`（需要 MCP 时） | 不声明；插件根 `.mcp.json` 随包生效 |
 | `agents` | 不声明；`agents/` 目录随插件加载 | 显式数组 `["./agents/<agent名>.md"]` |
 | 专家卡字段 | 无 | 专家包必带：`expertType`、`agentName`、`displayName`、`profession`、`displayDescription`、`avatar`、`categoryId`、`defaultInitPrompt`、`plugin`、`tags`、`quickPrompts`——样板看 hub 仓任一专家包清单 |
+
+`license` 一律写 SPDX 标识符 `MIT`（Aquilair 三仓统一，不写说明文字），技能 SKILL.md frontmatter 的 `license` 同写 `MIT`。仓库根 `LICENSE` 是许可全文主本；MIT 要求分发的副本携带版权与许可声明，而宿主只安装插件目录——所以每个插件目录放一份逐字节一致的 `LICENSE` 副本随包走：有同步脚本的仓库登记进同步表（`tools/sync_plugin_assets.py`），没有的由分发门禁断言比对。
 
 agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`——`skills` 是 WorkBuddy 的挂载技能声明（枚举型，漏登记专家就不挂载该技能），ZCode 侧技能系统自动发现；字段映射见 hub 仓 README「人设与宿主接入」一节。**人设与技能解耦**：`skills` 列表是技能目录的派生物——由适配脚本按 `skills/` 目录生成（漂移即重写），巡检 C12 核对，不手工另维护；人设正文只列技能名与一句覆盖，不复述技能行为。
 
@@ -72,7 +76,7 @@ agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`descri
 | 5 | 目标仓 `evals/<技能名>/cases.yaml` | 用例随被测技能同仓同 PR |
 | 6 | 知识库主本源文档 | 官方默认本仓 `aquilair-knowledge/sources/<域名>/`；外部团队即其知识库工作区 |
 
-**新建插件**：先立骨架再走上面六处——插件目录（目录名 = 清单 `name`）、两份插件清单、`agents/<agent名>.md`（用 `templates/agent-shell.md` 出薄壳）、`avatars/` 头像、`.mcp.json`（需要 MCP 时）、两份市场清单各加一条目。
+**新建插件**：先立骨架再走上面六处——插件目录（目录名 = 清单 `name`）、两份插件清单、`LICENSE` 副本（从仓库根拷贝，登记进同步表或分发门禁）、`agents/<agent名>.md`（用 `templates/agent-shell.md` 出薄壳）、`avatars/` 头像、`.mcp.json`（需要 MCP 时）、两份市场清单各加一条目。
 
 **版本同步**：技能内容变了升技能 `metadata.version`；插件目录内任何随包分发的文件变了升插件版本（ZCode 清单为准），WorkBuddy 清单与两份市场清单条目的 `version` 跟到同值；版本只升不降。
 

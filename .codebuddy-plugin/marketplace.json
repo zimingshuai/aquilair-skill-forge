@@ -24,7 +24,7 @@
       },
       "homepage": "https://github.com/zimingshuai/aquilair-skill-forge",
       "repository": "https://github.com/zimingshuai/aquilair-skill-forge",
-      "license": "Proprietary — Aquilair 内部分发，仅限公司内网使用",
+      "license": "MIT",
       "keywords": [
         "aquilair",
         "skill-forge",
