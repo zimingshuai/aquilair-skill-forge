@@ -98,8 +98,8 @@ EXPERT_META = {
             "en": "This regression has FAILs - read the report and transcripts, attribute them into four categories with evidence.",
         },
         {
-            "zh": "为指定技能生成四类题型用例草稿，并陪我逐条复核转正",
-            "en": "Generate four-type eval case drafts for a skill and review them with me case by case.",
+            "zh": "为指定技能生成六类题型用例草稿，并陪我逐条复核转正",
+            "en": "Generate six-type eval case drafts for a skill and review them with me case by case.",
         },
     ],
 }

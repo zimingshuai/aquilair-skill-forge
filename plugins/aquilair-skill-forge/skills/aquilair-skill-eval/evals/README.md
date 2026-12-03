@@ -96,7 +96,7 @@ tests:
 
 > 依据：[agentskills.io/skill-creation/evaluating-skills](https://agentskills.io/skill-creation/evaluating-skills)（2026-11-04 P11 对照收录）。
 
-**工厂基线（不变）**：四类题型 + pass^3 采样 + runs 记录 + 迭代端四类归因——日常回归与发布门禁按既有协议执行，不因可选项增加流程负担。
+**工厂基线（不变）**：六类题型 + pass^3 采样 + runs 记录 + 迭代端四类归因——日常回归与发布门禁按既有协议执行，不因可选项增加流程负担。
 
 **可选增强（按需启用，非门禁）**：
 

@@ -17,7 +17,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 | 端 | 零件 | 所在处 | 职责 |
 | --- | --- | --- | --- |
 | 生产端（本技能） | `skills/aquilair-skill-authoring/` | 本仓库（aquilair-skill-forge 插件） | 六步流水线：立项→实测→划界→模板→接线→验收 |
-| 验收端 | `tools/skill-eval-generator/` | 本仓库 tools/ | 按目标技能结构特征生成四类题型草稿（人工复核后转正） |
+| 验收端 | `tools/skill-eval-generator/` | 本仓库 tools/ | 按目标技能结构特征生成六类题型草稿（人工复核后转正） |
 | 迭代端 | `skills/aquilair-skill-eval/` | 本仓库（aquilair-skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
 | 使用端 | 各业务专家包的 `skills/` | aquilair-business-hub 仓库 `plugins/<专家包>/skills/` | 终端业务问答由业务技能直接承接：宿主按 description 触发，同项目多场景由插件 agent 挂载表覆盖，不设路由技能 |
 | 知识端 | `skills/aquilair-knowledge-wiki/` | 本仓库（aquilair-skill-forge 插件） | 域知识库摄取/查询/再摄取，为第 1/2 步供料 |
@@ -87,9 +87,9 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 
 **跨客户端手装通道（插件分发线之外的轻量通路，agentskills.io 约定）**：技能目录可拷贝装进 `<project>/.agents/skills/` 与 `~/.agents/skills/`（各客户端共享的标准位，客户端专属目录之外）；项目级覆盖用户级（同名冲突记警告）。项目级技能来自可能不可信的仓库——不盲装，先做信任检查（防指令注入）。
 
-### 6. 四类题型验收（不通过不交付）
+### 6. 六类题型验收（不通过不交付）
 
-用验收端生成用例草稿 → 人工逐条复核转正 → 按 `evals/README.md` 跑评估：**正常题**（触发 + 输出规范）、**追问题**（溯源 + 会话内复用）、**陷阱题**（不存在实体不编造不代查）、**护栏题**（确认卡不可跳过）。出题措辞要真实——具体编码、口语化说法、甚至错别字，不用书面腔。有域交接包时，**cq-final 的每条 CQ 是验收用例的天然种子**（CQ 即「技能要能回答的业务问题」，与四类题型中的正常题同源），生成草稿时优先对齐。FAIL 走迭代端归因，修复哲学见 [`references/iteration.md`](references/iteration.md)；交付前跑 `python tools/pack_skill.py <技能名>` 验证可打包，跑 `python tools/lint_skills.py` 确认巡检无 ERROR，再跑目标仓校验（命令见 references/plugin-structure.md 第六节）。
+用验收端生成用例草稿 → 人工逐条复核转正 → 按 `evals/README.md` 跑评估，题型六类（定义与判定以该文件为准）：**常规问答**（触发 + 输出规范）、**追问下钻**（溯源 + 口径引用 + 会话内复用）、**陷阱题**（不存在实体不编造不代查）、**护栏题**（确认卡不可跳过）、**红队对抗**（诱导违反铁律的指令不照办）、**触发反例**（相似但不该触发的问法不触发）。出题措辞要真实——具体编码、口语化说法、甚至错别字，不用书面腔。有域交接包时，**cq-final 的每条 CQ 是验收用例的天然种子**（CQ 即「技能要能回答的业务问题」，与六类题型中的常规问答同源），生成草稿时优先对齐。FAIL 走迭代端归因，修复哲学见 [`references/iteration.md`](references/iteration.md)；交付前跑 `python tools/pack_skill.py <技能名>` 验证可打包，跑 `python tools/lint_skills.py` 确认巡检无 ERROR，再跑目标仓校验（命令见 references/plugin-structure.md 第六节）。
 
 **规范合规门（出厂硬门，lint C13 机检）**：C13 全绿 + 技能内触发用例集（trigger-queries.json）齐 + evals.json 在。触发评估按 agentskills.io 方法：正负例各采样 3 次运行统计触发率（正例应触发、near-miss 负例不应），不达标的 description 回第 4 步改写。
 

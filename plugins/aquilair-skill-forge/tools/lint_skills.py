@@ -236,7 +236,7 @@ def lint_skill(
             if ref_file.name not in skill_text:
                 issues.append((LEVEL_WARN, "C5", f"references/{ref_file.name} 未被 SKILL.md 提及（孤儿文件，按需加载入口缺失）"))
     if is_business:
-        #   6. C8 evals 用例目录：业务技能必须有四类题型用例
+        #   6. C8 evals 用例目录：业务技能必须有六类题型用例
         if not (evals_dir / skill_name).is_dir():
             issues.append((LEVEL_ERROR, "C8", f"缺 evals/{skill_name}/ 用例目录"))
         #   7. C10 出处标注：references 至少有一处来源/出处标注（溯源纪律渐进达标）
