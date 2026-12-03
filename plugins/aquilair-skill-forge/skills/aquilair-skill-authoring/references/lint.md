@@ -30,7 +30,7 @@ python tools/lint_skills.py
 | C9 | MCP 服务双向一致（无未登记服务、无死服务）；跨仓描述性提及经仓库根 `.mcp-crossref.json` 豁免——该清单副本须在插件根（随插件同步），安装态巡检才生效 | 未登记 ERROR / 死服务 WARN |
 | C10 | 业务技能 references 含出处标注 | WARN（渐进达标） |
 | C11 | 域知识库健康（每域 glossary/index/log 三件齐 + 编译层含出处标注——无来源页面即发现） | WARN（渐进达标） |
-| C12 | WorkBuddy 技能登记完整性：每个插件的 WorkBuddy 插件清单 `skills` 数组、清单 `agents` 登记的每个人设的 frontmatter `skills` 列表，都与该插件 `skills/` 目录双向一致；清单 `agents` 数组与 `agents/` 目录下带 frontmatter 的人设文件双向一致（README 等说明文档不算人设）——枚举型登记漏一项即装包缺技能、专家不挂载或专家卡不出；ZCode 清单按目录声明无需登记 | ERROR |
+| C12 | WorkBuddy 技能登记完整性：每个插件的 WorkBuddy 插件清单 `skills` 数组与该插件 `skills/` 目录双向一致；清单 `agents` 登记的人设若声明了 frontmatter `skills` 列表，须与技能目录双向一致（未声明不报错——写不写由人设作者按角色定）；清单 `agents` 数组与 `agents/` 目录下带 frontmatter 的人设文件双向一致（README 等说明文档不算人设）——枚举型登记漏一项即装包缺技能或专家卡不出；ZCode 清单按目录声明无需登记 | ERROR |
 | C13 | 规范合规（agentskills.io）：name 精查（≤64/小写/无首尾与连续连字符）、description ≤1024、compatibility ≤500 且为字符串、metadata 为 string→string 映射 | 前述违例 ERROR |
 | C13 | 技能内 evals 双件（evals.json + trigger-queries.json）齐、scripts/ 脚本有「可用脚本」入口与文件名提及（无孤儿脚本） | WARN（新建必配，存量渐进补齐） |
 
@@ -46,7 +46,7 @@ LLM 读全部技能资产后逐项判定，**只出报告与修复建议，改�
 | 2 | 过时论断 | MCP 服务变更后 references 的参数说明、KPI 口径、`.meta-cache` 过期 | 对照最新 `get_meta_*` 元数据复核已标注出处的口径条目 |
 | 3 | 孤儿内容 | references 文件内的死段落（整节内容已无入口场景） | 通读判断；文件级孤儿机检 C5 已覆盖 |
 | 4 | 被提及但无实体 | SKILL.md 承诺的章节/流程对方技能没有 | 按引用逐一跳转验证；文件级机检 C4 已覆盖 |
-| 5 | 缺失交叉引用 | 接线落点齐不齐（清单见 [`plugin-structure.md`](plugin-structure.md) 第五节）+ 源文档是否落位 `aquilair-knowledge/sources/` | C6/C8/C12 机检覆盖 README、用例目录与 WorkBuddy 技能登记（清单与人设 frontmatter）；agent 人设正文挂载表与源文档落位人工抽查 |
+| 5 | 缺失交叉引用 | 接线落点齐不齐（清单见 [`plugin-structure.md`](plugin-structure.md) 第五节）+ 源文档是否落位 `aquilair-knowledge/sources/` | C6/C8/C12 机检覆盖 README、用例目录与 WorkBuddy 技能登记（清单与声明了 `skills` 的人设）；agent 人设正文是否复述技能行为或罗列技能清单、源文档落位人工抽查 |
 | 6 | 术语不一致 | 同一概念跨技能叫法不同（确认卡五要素、风险等级、口径名） | 以 `aquilair-knowledge/sources/` 源文档与业务方最新说法为权威，统一改法后全量回归 |
 | 7 | 知识分层违例 | references 里混入数据实态快照（数值/条数/状态/回写与否）或时间戳日志章节（「## N 轮实测」「## 2026-10-xx」式追加） | 按 authoring 第 2 步分层标准判定：实态删（运行时实时查）、行为坑升格稳定条目、日志叙述迁 `evals/runs/`；重构后抽护栏回归（迭代哲学第 7 条）。同时按判据卡通式做减法：实时元数据 / 工具自描述 / SKILL.md 已有、常识、元叙述五类可删（出处标注至少留一处，C10 机检） |
 

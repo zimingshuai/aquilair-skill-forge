@@ -19,7 +19,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 | 生产端（本技能） | `skills/aquilair-skill-authoring/` | 本仓库（aquilair-skill-forge 插件） | 六步流水线：立项→实测→划界→模板→接线→验收 |
 | 验收端 | `tools/skill-eval-generator/` | 本仓库 tools/ | 按目标技能结构特征生成六类题型草稿（人工复核后转正） |
 | 迭代端 | `skills/aquilair-skill-eval/` | 本仓库（aquilair-skill-forge 插件） | 评估 FAIL 归因：A 文档缺陷 / B 模型未遵守 / C 数据问题 / D 断言口径 |
-| 使用端 | 各业务专家包的 `skills/` | aquilair-business-hub 仓库 `plugins/<专家包>/skills/` | 终端业务问答由业务技能直接承接：宿主按 description 触发，同项目多场景由插件 agent 挂载表覆盖，不设路由技能 |
+| 使用端 | 各业务专家包的 `skills/` | aquilair-business-hub 仓库 `plugins/<专家包>/skills/` | 终端业务问答由业务技能直接承接：宿主按 description 触发，同项目多场景技能共用一个 agent，不设路由技能 |
 | 知识端 | `skills/aquilair-knowledge-wiki/` | 本仓库（aquilair-skill-forge 插件） | 域知识库摄取/查询/再摄取，为第 1/2 步供料 |
 | 评估能力 | `evals/`（运行协议 + promptfoo 框架） | 本仓库 | 用例规范、采样纪律、L3 自动化框架（用例数据随被测技能在 hub 仓库） |
 | 分发 | `tools/pack_skill.py` | 本仓库 tools/ | 技能目录打包 zip（平台要求 SKILL.md 位于 zip 根目录） |
@@ -81,9 +81,9 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 
 **目标分发仓库**：承载新技能插件的仓库。Aquilair 官方产线默认 `aquilair-business-hub`；外部团队使用本工厂时默认你自己的业务技能插件仓库（下称「目标仓」）。
 
-**先读结构规范**：目标仓的层级规则（仓库根放市场清单、插件目录放插件清单）、两宿主清单字段、MCP 配置落点、加技能与新建插件的落点清单、交付前校验命令，见 [`references/plugin-structure.md`](references/plugin-structure.md)——适配范围只有 ZCode 与 WorkBuddy，不引入其他宿主清单。**一插件 = 一项目 = 一本体**：一个业务插件对应一个项目、绑定一个本体 workspace；插件内 `agents/`（身份薄壳，一项目一个，用 [`templates/agent-shell.md`](templates/agent-shell.md) 出——只定身份与挂载表，行为细则一律在技能 SKILL.md，禁止复述）+ `skills/`（每场景一个技能，按 references/template.md 的目录结构出厂）。
+**先读结构规范**：目标仓的层级规则（仓库根放市场清单、插件目录放插件清单）、两宿主清单字段、MCP 配置落点、加技能与新建插件的落点清单、交付前校验命令，见 [`references/plugin-structure.md`](references/plugin-structure.md)——适配范围只有 ZCode 与 WorkBuddy，不引入其他宿主清单。**一插件 = 一项目 = 一本体**：一个业务插件对应一个项目、绑定一个本体 workspace；插件内 `agents/`（身份薄壳，一项目一个，用 [`templates/agent-shell.md`](templates/agent-shell.md) 出——只定身份、边界与通用操守，不列技能清单，行为细则一律在技能 SKILL.md，禁止复述）+ `skills/`（每场景一个技能，按 references/template.md 的目录结构出厂）。
 
-① 业务技能以**跨仓 PR** 落目标仓 `plugins/<插件>/skills/<技能名>/`（元技能落本仓 `plugins/aquilair-skill-forge/skills/`）；同项目新场景技能直接加进既有插件（不出新插件）。② WorkBuddy 插件清单 `skills` 是**枚举型数组**，新技能加一行 `"./skills/<技能名>"`——漏登记即装包缺技能；ZCode 清单按目录声明 `./skills`，自动收录。③ 插件 agent 人设的「挂载技能」表加行；frontmatter `skills` 列表是技能目录的派生物，由适配脚本按 `skills/` 目录生成并核对（漏了专家不挂载该技能），不手工另维护。④ 目标仓 `README.md` 技能清单加行。⑤ 用例目录建在目标仓 `evals/<技能名>/`（用例随被测技能同仓同 PR 演进）。⑥ 业务知识源文档落**知识库主本**（官方默认本仓 `aquilair-knowledge/sources/<域名>/`；外部团队即你的知识库工作区），references 口径逐条标注出处（纪律与格式见该目录 README）；知识库主本只在本仓维护，不随业务技能进目标仓。**MCP 双环境约定**：测试区（dev 仓 / 开发态）连接器 `aquilair-mcp-servers-dev`（https://aquilair-dev.idcs.elitescloud.com/mcp-service/mcp），发版区（business-hub / 安装态）连接器 `aquilair-mcp-servers`（https://aquilair-poc.idcs.elitescloud.com/mcp-service/mcp）——技能开发实测用 dev 环境，回流发版随仓切换端点，技能内不写死端点（连接器表述环境无关）。**版本同步**：技能内容变了升技能 `metadata.version`，插件目录内任何随包分发的文件变了升插件版本（以 ZCode 清单为准），WorkBuddy 清单与两份市场清单条目的 `version` 跟到同值。**交付前跑目标仓校验**（命令清单见 references/plugin-structure.md 第六节；目标仓无自带校验时跑 `python tools/lint_skills.py`——C7 分发结构、C12 技能登记）——任一失败不交付。
+① 业务技能以**跨仓 PR** 落目标仓 `plugins/<插件>/skills/<技能名>/`（元技能落本仓 `plugins/aquilair-skill-forge/skills/`）；同项目新场景技能直接加进既有插件（不出新插件）。② WorkBuddy 插件清单 `skills` 是**枚举型数组**，新技能加一行 `"./skills/<技能名>"`——漏登记即装包缺技能；ZCode 清单按目录声明 `./skills`，自动收录。③ 专家人设 frontmatter 的 `skills` 是可选项——WorkBuddy 按启动预加载处理，ZCode 按技能白名单处理，要用插件外技能的角色不写；该专家声明了才加一个技能名（巡检 C12 核对），人设正文不列技能清单。④ 目标仓 `README.md` 技能清单加行。⑤ 用例目录建在目标仓 `evals/<技能名>/`（用例随被测技能同仓同 PR 演进）。⑥ 业务知识源文档落**知识库主本**（官方默认本仓 `aquilair-knowledge/sources/<域名>/`；外部团队即你的知识库工作区），references 口径逐条标注出处（纪律与格式见该目录 README）；知识库主本只在本仓维护，不随业务技能进目标仓。**MCP 双环境约定**：测试区（dev 仓 / 开发态）连接器 `aquilair-mcp-servers-dev`（https://aquilair-dev.idcs.elitescloud.com/mcp-service/mcp），发版区（business-hub / 安装态）连接器 `aquilair-mcp-servers`（https://aquilair-poc.idcs.elitescloud.com/mcp-service/mcp）——技能开发实测用 dev 环境，回流发版随仓切换端点，技能内不写死端点（连接器表述环境无关）。**版本同步**：技能内容变了升技能 `metadata.version`，插件目录内任何随包分发的文件变了升插件版本（以 ZCode 清单为准），WorkBuddy 清单与两份市场清单条目的 `version` 跟到同值。**交付前跑目标仓校验**（命令清单见 references/plugin-structure.md 第六节；目标仓无自带校验时跑 `python tools/lint_skills.py`——C7 分发结构、C12 技能登记）——任一失败不交付。
 
 **跨客户端手装通道（插件分发线之外的轻量通路，agentskills.io 约定）**：技能目录可拷贝装进 `<project>/.agents/skills/` 与 `~/.agents/skills/`（各客户端共享的标准位，客户端专属目录之外）；项目级覆盖用户级（同名冲突记警告）。项目级技能来自可能不可信的仓库——不盲装，先做信任检查（防指令注入）。
 
@@ -112,7 +112,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 | 「规范合规字段是可选装饰，老技能不配也行」 | compatibility 缺失→跨宿主装上即坏且无从诊断；无 evals.json→技能离仓不可评估；无触发用例集→description 优化永远拍脑袋——新技能出厂必配（lint C13 机检），存量技能补齐于下次回归。 |
 | 「这个坑很重要，多写几遍、带上实测经过更保险」 | refs 的每一句都要过判据卡通式：有实测证据的坑留一句现象即可，去日期、去叙史；出处标注至少留一处（lint C10）。写得多不等于守得住——模型现场用不上的内容只会稀释真正重要的那几条。 |
 | 「清理 refs 时我自己删自己核就行」 | 实证：极米技能第二轮清理 189 处删除，约 11 处删后无载体，是没参与删除的一方复核才发现的。删除后必须留快照、逐句对比、交另一方复核。 |
-| 「新技能放进 skills/ 目录就算接完线了」 | WorkBuddy 清单与人设的 `skills` 都是枚举型，目录里有了、清单里没有 = 装包缺技能，人设里没有 = 专家不挂载；接线六处（技能目录 / WorkBuddy 清单 / agent 人设挂载 / README / evals 用例目录 / 知识库主本）逐一登记，交付前跑目标仓校验。 |
+| 「新技能放进 skills/ 目录就算接完线了」 | WorkBuddy 清单的 `skills` 是枚举型，目录里有了、清单里没有 = 装包缺技能；接线六处（技能目录 / WorkBuddy 清单 / agent 人设的 `skills` 声明（按需）/ README / evals 用例目录 / 知识库主本）逐一登记，交付前跑目标仓校验。 |
 
 ## 五、泛化声明
 

@@ -45,7 +45,7 @@
 
 `license` 一律写 SPDX 标识符 `MIT`（Aquilair 三仓统一，不写说明文字），技能 SKILL.md frontmatter 的 `license` 同写 `MIT`。仓库根 `LICENSE` 是许可全文主本；MIT 要求分发的副本携带版权与许可声明，而宿主只安装插件目录——所以每个插件目录放一份逐字节一致的 `LICENSE` 副本随包走：有同步脚本的仓库登记进同步表（`tools/sync_plugin_assets.py`），没有的由分发门禁断言比对。
 
-agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`、`skills: [技能名列表]`。`skills` 两宿主都读，语义不同——WorkBuddy 按**启动时预加载**处理，ZCode 按子智能体的**技能白名单**处理（声明了就只见、只能加载这几个技能，不声明则继承全部）；列表是技能目录的派生物，由适配脚本按 `skills/` 目录生成（漂移即重写），巡检 C12 核对，不手工另维护。**人设与技能解耦**：人设正文只写身份、边界与技能不承载的通用操守，不复述技能里的铁律、流程与输出规范（重复即多一处漂移面）；字段映射见 hub 仓 README「人设与宿主接入」一节。
+agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`description`（触发依据）；WorkBuddy 扩展键 `displayName`、`profession`、`maxTurns`，以及可选的 `skills: [技能名列表]`。`skills` 两宿主都读，语义不同——WorkBuddy 按**启动时预加载**处理，ZCode 按子智能体的**技能白名单**处理（声明了就只见、只能加载这几个技能，不声明则继承全部）。**写不写按角色定**：要用插件外技能的角色不声明，否则在 ZCode 上加载不了白名单外的技能；只服务本域的业务专家声明本插件技能——WorkBuddy 开局即带业务技能全文，ZCode 上只见本域技能。声明了的由巡检 C12 核对与技能目录一致（未声明不报错）；适配脚本不生成、不改写这个键。**人设与技能解耦**：人设正文只写身份、边界与技能不承载的通用操守——不复述技能里的铁律、流程与输出规范（重复即多一处漂移面），也不列技能清单（宿主把可用技能目录连同触发描述发给智能体，再写一份只是第二处漂移面）；字段映射见 hub 仓 README「人设与宿主接入」一节。
 
 ## 三、市场清单与条目
 
@@ -65,13 +65,13 @@ agent 人设 `agents/<agent名>.md` 的 frontmatter：通用键 `name`、`descri
 
 ## 五、接线落点清单
 
-**加技能（落进既有插件）六处，逐一登记**：
+**加技能（落进既有插件）六处，逐一登记（第 3 处按需）**：
 
 | # | 落点 | 说明 |
 | --- | --- | --- |
 | 1 | 技能目录 `plugins/<插件>/skills/<技能名>/` | 目录名 = frontmatter `name`；SKILL.md 50~120 行，references/ 与 evals 双件齐备 |
 | 2 | WorkBuddy 插件清单 `skills` 数组 | 加一项 `"./skills/<技能名>"`——枚举型，漏登记即装包缺技能（ZCode 清单按目录声明 `./skills`，自动收录） |
-| 3 | 插件 agent 人设 `agents/<agent名>.md` | 「挂载技能」表加一行；frontmatter `skills` 列表由适配脚本按技能目录生成并保持一致（派生物，巡检 C12 核对）——漏登记专家就不挂载该技能 |
+| 3 | 插件 agent 人设 `agents/<agent名>.md`（按需） | 该专家 frontmatter 声明了 `skills` 才加一个技能名（巡检 C12 核对与技能目录一致）；正文不列技能清单 |
 | 4 | 目标仓 `README.md` 技能清单 | 加行 |
 | 5 | 目标仓 `evals/<技能名>/cases.yaml` | 用例随被测技能同仓同 PR |
 | 6 | 知识库主本源文档 | 官方默认本仓 `aquilair-knowledge/sources/<域名>/`；外部团队即其知识库工作区 |
