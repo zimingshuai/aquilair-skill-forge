@@ -1,7 +1,7 @@
 ---
 name: eval-set-generator
 description: 为 Aquilair Agent 技能生成评估测试集（evals 用例集草稿）。Use when the user asks about 给某个技能生成评估用例、构建或扩充测试集、生成陷阱题/护栏题/红队题/触发反例、为新业务技能（需求预测等）搭 evals——any task about creating or expanding evaluation test cases for an agent skill（fnb-inventory-analysis、mfg-transfer-allocation 或任何未来新增技能均适用）。输出写入 evals/<技能名>/cases.generated.yaml，须人工复核后转正。仅供技能开发者使用，不面向终端业务用户。
-license: Proprietary — Aquilair 内部分发，仅限公司内网使用
+license: MIT
 ---
 
 # 技能评估测试集生成器（元技能）

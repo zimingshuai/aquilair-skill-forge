@@ -4,8 +4,8 @@ r"""同事插件市场回流：解包同事回传的本机插件市场 zip，与
 插件目录直接压缩成的普通 zip（顶层为若干插件目录，或整体包一层目录；解析见
 marketplace_zip.py），旧 manifest+payload 专用回流包格式已退役。插件定位两步：
 ①<仓>/plugins/<zip 插件目录名>/ 目录名精确匹配；②不中再按源仓各插件清单
-（plugins/*/.zcode-plugin/plugin.json）的 name 匹配（覆盖技能工厂仓 plugins/skill-forge/
-目录名 != 清单 name=aquilair-skill-forge 的差异），要求唯一命中。
+（plugins/*/.zcode-plugin/plugin.json）的 name 匹配（兜底目录名 != 清单 name 的仓库——Aquilair
+三仓插件目录名已与清单 name 一致），要求唯一命中。
 比对对象=源仓库当前内容（按内容认基线，不靠版本号），对每个定位到的插件做四态：
 一致（跳过）/ 同事修改（双方都有、内容不同）/ 同事新增（源库无）/ 同事侧缺失
 （源库有、zip 无——多为升级新增，默认不处理仅列出）。

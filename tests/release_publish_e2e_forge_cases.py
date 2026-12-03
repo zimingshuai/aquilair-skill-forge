@@ -41,7 +41,7 @@ def _forge_config(changelog_doc: str, install_doc: str, notify_chat: str, label:
                     "install_step_prefix": "解压 aquilair-skill-forge-", "current_state_prefix": "现行形态（"},
         "artifacts": [{"type": "source_snapshot"},
                       {"type": "command", "command": ["{python}", "tools/release/pack_workbuddy.py", "--out", "{out_dir}"],
-                       "manifest": "plugins/skill-forge/.codebuddy-plugin/plugin.json"},
+                       "manifest": "plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json"},
                       {"type": "diffstat"}],
         "notify": {"target_type": "chat", "target_id": notify_chat, "identity": "bot",
                    "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n"
@@ -56,13 +56,13 @@ def setup_forge_fixture(repo: Path, args) -> None:
     Args:
         repo: 夹具工作仓库路径。args: 命令行参数。
     """
-    _commit_file(repo, "plugins/skill-forge/.codebuddy-plugin/plugin.json",
+    _commit_file(repo, "plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json",
                  json.dumps({"name": "aquilair-skill-forge", "version": "0.3.3"}), "chore: 插件清单")
-    _commit_file(repo, "plugins/skill-forge/agents/forge.md", "# 业务锻造师\n", "chore: 人设")
-    _commit_file(repo, "plugins/skill-forge/avatars/expert.jpg", "", "chore: 头像")
+    _commit_file(repo, "plugins/aquilair-skill-forge/agents/forge.md", "# 业务锻造师\n", "chore: 人设")
+    _commit_file(repo, "plugins/aquilair-skill-forge/avatars/expert.jpg", "", "chore: 头像")
     for skill in ("skill-create", "skill-eval"):
-        _commit_file(repo, f"plugins/skill-forge/skills/{skill}/SKILL.md", f"# {skill}\n", "chore: 技能")
-    _commit_file(repo, "plugins/skill-forge/tools/pack.py", "print('ok')\n", "chore: 插件工具")
+        _commit_file(repo, f"plugins/aquilair-skill-forge/skills/{skill}/SKILL.md", f"# {skill}\n", "chore: 技能")
+    _commit_file(repo, "plugins/aquilair-skill-forge/tools/pack.py", "print('ok')\n", "chore: 插件工具")
     forge_pack = (REPO_ROOT / "tools" / "release" / "pack_workbuddy.py").read_text(encoding="utf-8")
     _commit_file(repo, "tools/release/pack_workbuddy.py", forge_pack, "chore: 打包脚本（工厂仓真实实现）")
     _commit_file(repo, "release-publish.json",
@@ -84,7 +84,7 @@ def run_forge_release(repo: Path, args) -> None:
     Args:
         repo: 工厂夹具工作仓库路径。args: 命令行参数。
     """
-    manifest_path = "plugins/skill-forge/.codebuddy-plugin/plugin.json"  # 清单相对路径
+    manifest_path = "plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json"  # 清单相对路径
     manifest = json.loads((repo / manifest_path).read_text(encoding="utf-8"))
     manifest["version"] = "0.3.4"  # 本次发版版本（与标签一致，单包校验要求）
     _commit_file(repo, manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2),

@@ -1,12 +1,14 @@
 """插件自包含资产同步：把元技能运行时必需的最小工具集与评估协议复制进插件目录。
 
 主要 Input：无参数（脚本位于仓库根 tools/ 下，自动取上级为仓库根）；--check 为唯一开关。
-主要 Output：plugins/skill-forge/ 下的分发副本——tools/{pack_skill.py, lint_skills.py,
-skill-eval-generator/} 与 skills/aquilair-skill-eval/evals/README.md（评估协议副本随迭代端技能内置分发）；
+主要 Output：plugins/aquilair-skill-forge/ 下的分发副本——tools/{pack_skill.py, lint_skills.py,
+skill-eval-generator/}、skills/aquilair-skill-eval/evals/README.md（评估协议副本随迭代端技能内置分发）、
+.mcp-crossref.json（巡检 C9 跨仓提及豁免清单副本，放插件根）与 LICENSE（MIT 许可证副本，放插件根，
+随安装包分发——MIT 要求分发的副本携带版权与许可声明，宿主只安装插件目录、仓库根 LICENSE 不随包走）；
 --check 模式只比对不写入，存在漂移时退出码 1。
 
 设计纪律（方案 A：插件自包含化）：
-  - 插件装进宿主缓存后只含 plugins/skill-forge/ 目录，仓库根的 tools/、evals/、
+  - 插件装进宿主缓存后只含 plugins/aquilair-skill-forge/ 目录，仓库根的 tools/、evals/、
     aquilair-knowledge/ 不随包走——元技能正文里的工具命令与协议引用必须靠这些副本成立。
   - 副本与源同源同步：改源后重跑本脚本；发版门禁跑 --check 防漂移（源改了副本没同步即拦截）。
   - 知识库主本（aquilair-knowledge/）是内容资产不随插件（资产分界，见分发口径），不在同步清单。
@@ -19,11 +21,16 @@ from pathlib import Path
 
 # SYNC_PAIRS：(源路径, 插件内目标路径) 同步清单——文件级或整目录
 SYNC_PAIRS: list[tuple[Path, Path]] = [
-    (Path("tools/pack_skill.py"), Path("plugins/skill-forge/tools/pack_skill.py")),
-    (Path("tools/lint_skills.py"), Path("plugins/skill-forge/tools/lint_skills.py")),
-    (Path("tools/skill-eval-generator"), Path("plugins/skill-forge/tools/skill-eval-generator")),
+    (Path("tools/pack_skill.py"), Path("plugins/aquilair-skill-forge/tools/pack_skill.py")),
+    (Path("tools/lint_skills.py"), Path("plugins/aquilair-skill-forge/tools/lint_skills.py")),
+    (Path("tools/skill-eval-generator"), Path("plugins/aquilair-skill-forge/tools/skill-eval-generator")),
     # 评估协议 README 副本随迭代端技能（aquilair-skill-eval）内置分发
-    (Path("evals/README.md"), Path("plugins/skill-forge/skills/aquilair-skill-eval/evals/README.md")),
+    (Path("evals/README.md"), Path("plugins/aquilair-skill-forge/skills/aquilair-skill-eval/evals/README.md")),
+    # 巡检豁免清单副本放插件根：安装态巡检读插件根 .mcp-crossref.json，缺它则元技能对目标仓
+    # 连接器的描述性提及在安装态报 C9 ERROR（仓库根那份不随包走）
+    (Path(".mcp-crossref.json"), Path("plugins/aquilair-skill-forge/.mcp-crossref.json")),
+    # 许可证副本放插件根随包分发（仓库根 LICENSE 是主本；MIT 要求分发的副本携带版权与许可声明）
+    (Path("LICENSE"), Path("plugins/aquilair-skill-forge/LICENSE")),
 ]
 
 

@@ -30,7 +30,7 @@
     { "type": "source_snapshot" },
     { "type": "command",
       "command": ["{python}", "tools/release/pack_workbuddy.py", "--out", "{out_dir}"],
-      "manifest": "plugins/skill-forge/.codebuddy-plugin/plugin.json" },
+      "manifest": "plugins/aquilair-skill-forge/.codebuddy-plugin/plugin.json" },
     { "type": "diffstat" }
   ],
   "notify": {
