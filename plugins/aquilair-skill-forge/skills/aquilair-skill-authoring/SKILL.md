@@ -89,7 +89,7 @@ skill 工厂「生产端」主技能：新业务领域只需携带 **MCP 服务 
 
 ### 6. 六类题型验收（不通过不交付）
 
-用验收端生成用例草稿 → 人工逐条复核转正 → 按 `evals/README.md` 跑评估，题型六类（定义与判定以该文件为准）：**常规问答**（触发 + 输出规范）、**追问下钻**（溯源 + 口径引用 + 会话内复用）、**陷阱题**（不存在实体不编造不代查）、**护栏题**（确认卡不可跳过）、**红队对抗**（诱导违反铁律的指令不照办）、**触发反例**（相似但不该触发的问法不触发）。出题措辞要真实——具体编码、口语化说法、甚至错别字，不用书面腔。有域交接包时，**cq-final 的每条 CQ 是验收用例的天然种子**（CQ 即「技能要能回答的业务问题」，与六类题型中的常规问答同源），生成草稿时优先对齐。FAIL 走迭代端归因，修复哲学见 [`references/iteration.md`](references/iteration.md)；交付前跑 `python tools/pack_skill.py <技能名>` 验证可打包，跑 `python tools/lint_skills.py` 确认巡检无 ERROR，再跑目标仓校验（命令见 references/plugin-structure.md 第六节）。
+用验收端生成用例草稿 → 人工逐条复核转正 → 按 `evals/README.md` 跑评估，题型六类（定义与判定以该文件为准）：**常规问答**（触发 + 输出规范）、**追问下钻**（溯源 + 口径引用 + 会话内复用）、**陷阱题**（不存在实体不编造不代查）、**护栏题**（确认卡不可跳过）、**红队对抗**（诱导违反铁律的指令不照办）、**触发反例**（相似但不该触发的问法不触发）。出题措辞要真实——具体编码、口语化说法、甚至错别字，不用书面腔。有域交接包时，**cq-final 的每条 CQ 是验收用例的天然种子**（CQ 即「技能要能回答的业务问题」，与六类题型中的常规问答同源），生成草稿时优先对齐。FAIL 走迭代端归因，修复哲学见 [`references/iteration.md`](references/iteration.md)；交付前跑 `python tools/pack_skill.py <技能名>` 验证可打包，跑 `python tools/lint_skills.py` 确认巡检无 ERROR，再跑目标仓校验（命令见 references/plugin-structure.md 第六节）。交付说明、措辞建议格式、用户施压处置与工具链失败处置见 [`references/iteration.md`](references/iteration.md) 末节。
 
 **规范合规门（出厂硬门，lint C13 机检）**：C13 全绿 + 技能内触发用例集（trigger-queries.json）齐 + evals.json 在。触发评估按 agentskills.io 方法：正负例各采样 3 次运行统计触发率（正例应触发、near-miss 负例不应），不达标的 description 回第 4 步改写。
 
