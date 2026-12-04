@@ -320,7 +320,7 @@ def resolve_package_name(config: dict, tag: str) -> str:
         config: 完整发布配置。
         tag: 发版标签（vX.Y.Z）。
     Returns:
-        安装包文件名（如 aquilair-fde-0.6.1.zip）。
+        安装包文件名（如 aquilair-ontology-forge-0.6.2.zip）。
     """
     version_number = tag[1:] if tag.startswith("v") else tag  # 去 v 版本号
     return config["install"]["package_name_template"].replace(

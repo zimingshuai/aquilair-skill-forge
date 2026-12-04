@@ -88,7 +88,7 @@ def _commit_file(repo: Path, filename: str, content: str, message: str) -> None:
 
 
 def _pack_script() -> str:
-    """生成假打包脚本源码（按同目录清单 version 在 --out 目录产出 aquilair-fde-<版本>.zip）。
+    """生成假打包脚本源码（按同目录清单 version 在 --out 目录产出 aquilair-ontology-forge-<版本>.zip）。
 
     Returns:
         脚本源码文本。
@@ -99,7 +99,7 @@ def _pack_script() -> str:
             '    args = parser.parse_args()\n'
             '    manifest = Path(__file__).resolve().parents[1] / ".codebuddy-plugin" / "plugin.json"\n'
             '    version = json.loads(manifest.read_text(encoding="utf-8"))["version"]\n'
-            '    out = Path(args.out) / f"aquilair-fde-{version}.zip"\n'
+            '    out = Path(args.out) / f"aquilair-ontology-forge-{version}.zip"\n'
             '    out.write_bytes(b"e2e fake package content")\n    print(f"打包完成 {out.name}")\n'
             '    return 0\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n')
 
@@ -115,16 +115,16 @@ def _setup_repo(repo: Path, changelog_doc: str, install_doc: str, notify: dict) 
         "remotes": ["up", "mirror"], "label": "aquilair-ontology-forge",
         "changelog_doc_url": changelog_doc, "install_doc_url": install_doc,
         "record": {"group_heading": "本体锻造师记录：", "title_prefix": "本体锻造师"},
-        "overview": {"table_header": "插件包", "title_prefix": "一、当前版本总览（", "row_label": "本体锻造师（aquilair-fde）",
+        "overview": {"table_header": "插件包", "title_prefix": "一、当前版本总览（", "row_label": "本体锻造师（aquilair-ontology-forge）",
                      "columns": {"version": 1, "date": 2, "summary": 4}},
-        "install": {"table_header": "安装包", "manifest_row_marker": "aquilair-fde-",
-                    "package_name_template": "aquilair-fde-{version_number}.zip",
+        "install": {"table_header": "安装包", "manifest_row_marker": "aquilair-ontology-forge-",
+                    "package_name_template": "aquilair-ontology-forge-{version_number}.zip",
                     "columns": {"package": 0, "version": 1, "content": 2}, "profile_lead": "本体锻造师",
                     "profile_body": "（WorkBuddy 专家卡「天鹰·本体实施专家」）：本体建模流水线 3 技能（八维需求探索 / 编译器 / 发布门禁）"
                                     "+ 需求探索记录 + 黄金范例随包，evals 回归全绿",
                     "note_heading_prefix": "更新说明（", "note_prefix": "②本体锻造师",
                     "note_template": "<p><b>②本体锻造师 {version}</b>——{notes}（见 3.2）</p>",
-                    "install_step_prefix": "解压 aquilair-fde-", "current_state_prefix": "现行形态（"},
+                    "install_step_prefix": "解压 aquilair-ontology-forge-", "current_state_prefix": "现行形态（"},
         "artifacts": [{"type": "source_snapshot"},
                       {"type": "command", "command": ["{python}", PACK_SCRIPT, "--out", "{out_dir}"],
                        "manifest": PACK_MANIFEST},
