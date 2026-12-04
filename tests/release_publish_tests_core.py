@@ -2,13 +2,14 @@
 幂等键、release_record 不触发发布与 release_publish 只读预览。
 
 主要 Input：tools/release/release_publish*.py（函数级导入与 sys.executable 子进程运行）；
-每个用例在系统临时目录自建三仓环境（testkit.temp_env），造 v0.6.0 / v0.6.1 两个
-发版标签与假的打包脚本、清单；T7 使用两个验收靶文档地址真读（只读，不写）。
+每个用例在系统临时目录自建三仓环境（testkit.temp_env），造两个发版标签（默认 v0.6.0 / v0.6.1）
+与假的打包脚本、清单；T7 对两篇真实文档只读预览，预览对象取真实文档当前版本的下一修订版。
 主要 Output：经 check 回调逐断言上报（PASS/FAIL 由 runner 统一打印）；全程只在
 系统临时目录建仓写文件，不碰任何真实仓库；T7 对真实文档只读。
 """
 
 import json
+import re
 import sys
 import tempfile
 import zipfile
@@ -40,15 +41,15 @@ def _full_config(changelog_url="https://fake.example/docx/ChangelogFake",
         "remotes": ["up", "mirror"], "label": "aquilair-ontology-forge",
         "changelog_doc_url": changelog_url, "install_doc_url": install_url,
         "record": {"group_heading": "本体锻造师记录：", "title_prefix": "本体锻造师"},
-        "overview": {"table_header": "插件包", "title_prefix": "一、当前版本总览（", "row_label": "本体锻造师（aquilair-fde）",
+        "overview": {"table_header": "插件包", "title_prefix": "一、当前版本总览（", "row_label": "本体锻造师（aquilair-ontology-forge）",
                      "columns": {"version": 1, "date": 2, "summary": 4}},
-        "install": {"table_header": "安装包", "manifest_row_marker": "aquilair-fde-",
-                    "package_name_template": "aquilair-fde-{version_number}.zip",
+        "install": {"table_header": "安装包", "manifest_row_marker": "aquilair-ontology-forge-",
+                    "package_name_template": "aquilair-ontology-forge-{version_number}.zip",
                     "columns": {"package": 0, "version": 1, "content": 2}, "profile_lead": "本体锻造师",
                     "profile_body": "（WorkBuddy 专家卡「天鹰·本体实施专家」）：本体建模流水线技能",
                     "note_heading_prefix": "更新说明（", "note_prefix": "②本体锻造师",
                     "note_template": "<p><b>②本体锻造师 {version}</b>——{notes}（见 3.2）</p>",
-                    "install_step_prefix": "解压 aquilair-fde-", "current_state_prefix": "现行形态（"},
+                    "install_step_prefix": "解压 aquilair-ontology-forge-", "current_state_prefix": "现行形态（"},
         "artifacts": [{"type": "source_snapshot"},
                       {"type": "command", "command": ["{python}", PACK_SCRIPT, "--out", "{out_dir}"],
                        "manifest": PACK_MANIFEST},
@@ -66,7 +67,7 @@ def _pack_script(mode: str) -> str:
     Returns:
         脚本源码文本。
     """
-    body = {"ok": '    out = Path(args.out) / f"aquilair-fde-{version}.zip"\n'
+    body = {"ok": '    out = Path(args.out) / f"aquilair-ontology-forge-{version}.zip"\n'
                   '    out.write_bytes(b"fake package content")\n    print(f"打包完成 {out.name}")\n',
             "fail": '    print("模拟打包失败：磁盘空间不足")\n    sys.exit(2)\n',
             "none": '    print("运行结束但没有产出文件")\n'}[mode]  # 各模式的函数体
@@ -80,40 +81,44 @@ def _pack_script(mode: str) -> str:
 
 
 def _make_release_tags(env, notes_v061: str = NOTE_V061, manifest_version: str = "0.6.1",
-                       pack_mode: str = "ok", push_mirror: bool = True) -> None:
-    """造 v0.6.0 与 v0.6.1 两个发版标签（各自有 CHANGELOG 版本节）并推远程。
+                       pack_mode: str = "ok", push_mirror: bool = True,
+                       versions: tuple = ("v0.6.0", "v0.6.1")) -> None:
+    """造两个发版标签（各自有 CHANGELOG 版本节）并推远程。
 
     Args:
-        env: 三仓环境（配置须已提交）。notes_v061: v0.6.1 版本节正文。
+        env: 三仓环境（配置须已提交）。notes_v061: 本次发版的版本节正文。
         manifest_version: 清单里的 version 字段（负面用例可故意写错）。
         pack_mode: 假打包脚本行为模式（ok / fail / none）。
-        push_mirror: False 时 v0.6.1 标签不推 mirror（造远程缺失场景）。
+        push_mirror: False 时本次标签不推 mirror（造远程缺失场景）。
+        versions: (上一发版标签, 本次发版标签)，默认 v0.6.0 / v0.6.1。
     """
+    base_tag, tag = versions  # base_tag：上一发版标签；tag：本次发版标签
     _commit_file(env.repo, PACK_SCRIPT, _pack_script(pack_mode), "chore: 打包脚本")
     _commit_file(env.repo, PACK_MANIFEST,
                  json.dumps({"name": "ontology-forge", "version": manifest_version}, ensure_ascii=False),
                  "chore: 插件清单")
-    changelog = "## v0.6.0（2026-01-01）｜发版 tag `v0.6.0`\n- 基线版本\n"
-    _commit_file(env.repo, "CHANGELOG.md", changelog, "chore(release): v0.6.0")
-    _git(env.repo, "tag", "v0.6.0")
-    changelog = f"## v0.6.1（2026-01-02）｜发版 tag `v0.6.1`\n{notes_v061}\n\n{changelog}"
-    _commit_file(env.repo, "CHANGELOG.md", changelog, "chore(release): v0.6.1")
-    _git(env.repo, "tag", "v0.6.1")
-    _git(env.repo, "push", "up", "master", "v0.6.0", "v0.6.1")
+    changelog = f"## {base_tag}（2026-01-01）｜发版 tag `{base_tag}`\n- 基线版本\n"
+    _commit_file(env.repo, "CHANGELOG.md", changelog, f"chore(release): {base_tag}")
+    _git(env.repo, "tag", base_tag)
+    changelog = f"## {tag}（2026-01-02）｜发版 tag `{tag}`\n{notes_v061}\n\n{changelog}"
+    _commit_file(env.repo, "CHANGELOG.md", changelog, f"chore(release): {tag}")
+    _git(env.repo, "tag", tag)
+    _git(env.repo, "push", "up", "master", base_tag, tag)
     if push_mirror:
-        _git(env.repo, "push", "mirror", "master", "v0.6.0", "v0.6.1")
+        _git(env.repo, "push", "mirror", "master", base_tag, tag)
 
 
 def _setup_full(env, notes_v061: str = NOTE_V061, manifest_version: str = "0.6.1",
-                pack_mode: str = "ok", push_mirror: bool = True, config: dict | None = None) -> None:
+                pack_mode: str = "ok", push_mirror: bool = True, config: dict | None = None,
+                versions: tuple = ("v0.6.0", "v0.6.1")) -> None:
     """一步到位：完整配置 + 假打包资产 + 两个发版标签（标准测试环境）。
 
     Args:
-        env: 三仓环境。notes_v061 / manifest_version / pack_mode / push_mirror: 透传给 _make_release_tags。
+        env: 三仓环境。notes_v061 / manifest_version / pack_mode / push_mirror / versions: 透传给 _make_release_tags。
         config: 覆盖配置；None 用默认完整配置。
     """
     _write_full_config(env, config or _full_config())
-    _make_release_tags(env, notes_v061, manifest_version, pack_mode, push_mirror)
+    _make_release_tags(env, notes_v061, manifest_version, pack_mode, push_mirror, versions)
 
 
 def _artifacts_in_temp(env) -> list:
@@ -183,7 +188,7 @@ def case_t3(check) -> None:
             check("快照不含 .git", not any(".git" in name for name in names), "")
             diffstat = (artifacts_dir / "aquilair-ontology-forge-v0.6.1-diffstat.txt").read_text(encoding="utf-8")
             check("diffstat 含两标签间改动文件", "CHANGELOG.md" in diffstat, diffstat[:120])
-            packaged = [a for a in artifacts if a.name.startswith("aquilair-fde-")]
+            packaged = [a for a in artifacts if a.name == "aquilair-ontology-forge-0.6.1.zip"]
             check("打包工件产出", len(packaged) == 1 and packaged[0].is_file(), f"{[a.name for a in artifacts]}")
     with temp_env("pub-t3b-") as env2:  # 清单版本与标签不一致
         _setup_full(env2, manifest_version="9.9.9")
@@ -236,7 +241,7 @@ def case_t4(check) -> None:
             cases.append((f"缺 {obj_key}.{inner}", mutated, inner))
         mutated = copy.deepcopy(base); mutated["label"] = 123; cases.append(("label 类型错误", mutated, "label"))
         mutated = copy.deepcopy(base)
-        mutated["install"]["package_name_template"] = "aquilair-fde.zip"; cases.append(("包名模板缺占位符", mutated, "{version_number}"))
+        mutated["install"]["package_name_template"] = "aquilair-ontology-forge.zip"; cases.append(("包名模板缺占位符", mutated, "{version_number}"))
         mutated = copy.deepcopy(base)
         mutated["install"]["note_template"] = "<p>{version}{notes} 与 {extra}</p>"; cases.append(("note_template 多花括号", mutated, "花括号"))
         mutated = copy.deepcopy(base); mutated["overview"]["columns"] = {"version": 1, "date": 1, "summary": 4}; cases.append(("列号重复", mutated, "重复"))
@@ -260,7 +265,7 @@ def case_t5(check) -> None:
     """T5 幂等键：形如 <label>-<标签>；包名模板解析。"""
     key = build_idempotency_key("aquilair-ontology-forge", "v0.6.1")
     check("幂等键形如 label-标签", key == "aquilair-ontology-forge-v0.6.1", key)
-    check("包名模板解析", resolve_package_name(_full_config(), "v0.6.1") == "aquilair-fde-0.6.1.zip", "")
+    check("包名模板解析", resolve_package_name(_full_config(), "v0.6.1") == "aquilair-ontology-forge-0.6.1.zip", "")
 
 
 # ===========三、T6~T7 子进程用例===========
@@ -275,27 +280,69 @@ def case_t6(check) -> None:
         check("仓库无变化", _snapshot_repo(env) == before, "")
 
 
+def _current_doc_version(changelog_url: str) -> str:
+    """读真实《版本与更新记录》总览表里本体锻造师行的当前版本（如 v0.6.2）。
+
+    Args:
+        changelog_url: 《版本与更新记录》文档地址。
+    Returns:
+        当前版本格文本（已 strip）。
+    """
+    config = _full_config()  # config：夹具配置（行名与列号须与真实文档现状一致）
+    _revision, _raw, tree = feishu.read_doc(changelog_url)
+    table = feishu.find_unique_table(tree, config["overview"]["table_header"])
+    row = feishu.find_unique_row(table, config["overview"]["row_label"])
+    cells = [child for child in row if child.tag == "td"]  # cells：该行的正文格
+    return feishu.visible_text(cells[config["overview"]["columns"]["version"]]).strip()
+
+
+def _next_patch(version: str) -> str:
+    """版本号修订位加一（v0.6.2 → v0.6.3）；不是 vX.Y.Z 形态即抛错指名。
+
+    Args:
+        version: 真实文档里的当前版本（v 前缀）。
+    Returns:
+        下一修订版的发版标签。
+    Raises:
+        ValueError: 版本不是 vX.Y.Z 形态时抛出。
+    """
+    matched = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", version)  # matched：版本三段的解析结果
+    if not matched:
+        raise ValueError(f"真实文档总览表的当前版本「{version}」不是 vX.Y.Z 形态")
+    return f"v{matched[1]}.{matched[2]}.{int(matched[3]) + 1}"
+
+
 def case_t7(check) -> None:
-    """T7 release_publish --dry-run（真验收靶，只读）：退出 0、输出判断字样、仓库与文档版本号不变。"""
+    """T7 release_publish --dry-run（对两篇真实文档只读预览）：退出 0、输出判断字样、仓库与文档版本号不变。
+
+    预览对象取真实文档当前版本的下一修订版，基线标签取当前版本——文档里的旧包名、旧附件卡片
+    因此都在位，各定位点与真实发版时一致；真实发版后文档当前版本前移，本用例自动跟随。
+    """
     notify = {"target_type": "chat", "target_id": "oc_ea88fe744b5407fa06e4aa08e53235a3", "identity": "bot",
               "message_template": "**【Aquilair {title} 已发版】**\n\n变更要点：\n{notes}\n\n{changelog_doc_url}"}
     # T7 靶：两篇真实文档（dry-run 只读不写，永久有效；此前用的 P2 验收靶副本已按授权删除）
     real_urls = ("https://fxfl684lngi.feishu.cn/wiki/L4KKwjNgmiLl6Xkyr5ycyYqGnig",
                  "https://fxfl684lngi.feishu.cn/wiki/HMY7wsA9qiWPJRkuQYmcfKRnnxf")
+    current = _current_doc_version(real_urls[0])  # current：真实文档总览表里的当前版本
+    target = _next_patch(current)  # target：预览的发版标签（当前版本的下一修订版）
+    notes = f"- 只读预览联调：基于真实文档当前版本 {current} 的下一修订版\n"  # notes：夹具版本节正文
     with temp_env("pub-t7-") as env:
-        _setup_full(env, config=_full_config(changelog_url=real_urls[0], install_url=real_urls[1], notify=notify))
+        _setup_full(env, notes_v061=notes, manifest_version=target[1:], versions=(current, target),
+                    config=_full_config(changelog_url=real_urls[0], install_url=real_urls[1], notify=notify))
         revisions_before = tuple(feishu.read_doc(url)[0] for url in real_urls)  # 运行前文档版本号
         before = _snapshot_repo(env)
-        code, out = _run_tool(env.repo, PUBLISH, "--version", "v0.6.1", "--dry-run")
+        code, out = _run_tool(env.repo, PUBLISH, "--version", target, "--dry-run")
         check("退出码为 0", code == 0, f"退出码={code}\n{out[-500:]}")
-        check("输出含条目标题", "本体锻造师 v0.6.1（2026-01-02）" in out, "")
-        check("输出含各工件文件名", "aquilair-ontology-forge-v0.6.1-src.zip" in out
-              and "aquilair-ontology-forge-v0.6.1-diffstat.txt" in out and "aquilair-fde-0.6.1.zip" in out, "")
-        check("输出含「将写入」或「已做过」", "将写入" in out or "已做过" in out, "")
+        check("输出不含「飞书发布失败」", "飞书发布失败" not in out, out[-500:])
+        check("输出含条目标题", f"本体锻造师 {target}（2026-01-02）" in out, "")
+        check("输出含各工件文件名", f"aquilair-ontology-forge-{target}-src.zip" in out
+              and f"aquilair-ontology-forge-{target}-diffstat.txt" in out
+              and f"aquilair-ontology-forge-{target[1:]}.zip" in out, "")
+        check("输出含「将写入」", "将写入" in out, out[-500:])
         check("仓库无变化", _snapshot_repo(env) == before, "")
         revisions_after = tuple(feishu.read_doc(url)[0] for url in real_urls)  # 运行后文档版本号
-        check("两份验收靶文档版本号不变", revisions_after == revisions_before,
-              f"前={revisions_before} 后={revisions_after}")
+        check("两篇真实文档版本号不变", revisions_after == revisions_before,
+              f"前={revisions_before} 后={revisions_after}（只读预览不写文档；运行期间若有人在编辑这两篇文档会误报，重跑即可）")
 
 
 # CORE_CASES：本文件用例清单（runner 注册执行）
