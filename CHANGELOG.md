@@ -7,6 +7,9 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## v0.3.5（2026-12-04）｜发版 tag `v0.3.5`
+天工人设里 2 处过时的本体专家名改为现名 aquilair-ontology-forge，与本体锻造师自 0.6.2 起的命名对齐；随包技能、工具链与评估协议无变化
+
 ## push/2026-12-04.4（2026-12-04 13:52）｜3 commits
 - `1bb44cf` Merge branch 'fix/persona-ontology-expert-name' into main（天工人设里过时的本体专家名改为现名，业务锻造师插件升 0.3.5）
 - `9ec92e3` chore(release): 业务锻造师插件升 0.3.5#0
