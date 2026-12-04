@@ -7,6 +7,12 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-04.4（2026-12-04 13:52）｜3 commits
+- `1bb44cf` Merge branch 'fix/persona-ontology-expert-name' into main（天工人设里过时的本体专家名改为现名，业务锻造师插件升 0.3.5）
+- `9ec92e3` chore(release): 业务锻造师插件升 0.3.5#0
+- `4269439` fix(agents): 天工人设里过时的本体专家名改为现名#0
+> 要点：业务锻造师插件 0.3.5：天工人设里 2 处过时的本体专家名 aquilair-fde 改为现名 aquilair-ontology-forge（四名字统一时漏改），两份插件清单与两份市场清单同步升号；未发版，随下次发版分发
+
 ## push/2026-12-04.3（2026-12-04 13:32）｜2 commits
 - `13d59ce` Merge branch 'chore/legacy-name-cleanup' into main（清理说明举例、测试夹具与工具注释里残留的旧名，统一为现名）
 - `2548803` chore(release;tools): 清理残留旧名 aquilair-fde——说明举例、测试夹具与工具注释统一为现名#0
