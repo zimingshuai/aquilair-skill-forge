@@ -1,4 +1,4 @@
-"""生成 skill-forge 专家头像（与 aquilair-fde 头像同族风格：深蓝底、蓝线网络、琥珀节点、底部白字）。
+"""生成 skill-forge 专家头像（与 aquilair-ontology-forge 头像同族风格：深蓝底、蓝线网络、琥珀节点、底部白字）。
 
 输出：plugins/aquilair-skill-forge/avatars/expert.png（512x512）
 """

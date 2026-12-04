@@ -412,9 +412,9 @@ def case_t14(check) -> None:
         _mutate("source 形态缺 profile 组", "缺少必填键",
                 lambda i: (i.pop("profile_template")))
         solo = {  # 单包模式（无 packages_source）出现多包专属键
-            "table_header": "安装包", "manifest_row_marker": "aquilair-fde-",
-            "package_name_template": "aquilair-fde-{version_number}.zip",
-            "install_step_prefix": "解压 aquilair-fde-",
+            "table_header": "安装包", "manifest_row_marker": "aquilair-ontology-forge-",
+            "package_name_template": "aquilair-ontology-forge-{version_number}.zip",
+            "install_step_prefix": "解压 aquilair-ontology-forge-",
             "columns": {"package": 0, "version": 1, "content": 2},
             "profile_lead": "本体锻造师", "profile_body": "：本体建模流水线",
             "note_heading_prefix": "更新说明（", "note_prefix": "②本体锻造师",
