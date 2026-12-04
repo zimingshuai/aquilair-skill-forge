@@ -7,6 +7,11 @@
 > 禁用 `git reset --hard` 直推远程（违反只进不退）。
 > 各节倒序排列（最新在上）；版本号不可变、只进不退。
 
+## push/2026-12-04.3（2026-12-04 13:32）｜2 commits
+- `13d59ce` Merge branch 'chore/legacy-name-cleanup' into main（清理说明举例、测试夹具与工具注释里残留的旧名，统一为现名）
+- `2548803` chore(release;tools): 清理残留旧名 aquilair-fde——说明举例、测试夹具与工具注释统一为现名#0
+> 要点：旧名清理：README 与发布工具注释里的过时包名举例、端到端自测与单元测试夹具里的旧行名和旧包名、头像生成脚本注释，共 12 处统一为现名 aquilair-ontology-forge；只改说明与测试，不进安装包、不升版本
+
 ## push/2026-12-04.2（2026-12-04 12:41）｜2 commits
 - `77d9df4` Merge branch 'test/publish-preview-follow-current-release' into main（发布工具单元测试夹具改为现名，只读预览用例跟随真实文档当前版本——回到全绿）
 - `12eb043` test(release): 发布预览用例改为预览真实文档当前版本的下一修订版——夹具旧名对不上改名后的真实文档#0
