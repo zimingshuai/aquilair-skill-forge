@@ -40,6 +40,12 @@ HUB_PACKAGE_NAMES = (
 # 两个单专家包：本体仓与技能工厂仓 plugins/ 下的包目录名
 SINGLE_PACKAGE_NAMES = ("aquilair-ontology-forge", "aquilair-skill-forge")
 
+# GATE_STUB：夹具里 hub 仓口径闸门的替身——真实闸门巡检的是 hub 仓真实专家包的人设与技能文件，
+# 夹具里没有这些内容；恒通过的替身只为让团队安装脚本的校验链走通（刷新链路的断言不依赖它）
+GATE_STUB = '"""夹具闸门替身：恒通过。"""\nimport sys\n\nsys.exit(0)\n'
+# FORGE_CHANNEL_KEY：业务锻造师技能通道的安装登记键（首次刷新场景下尚不存在的那个）
+FORGE_CHANNEL_KEY = "aquilair-skill-forge@aquilair-forge"
+
 
 # ===========一、测试环境搭建==========
 def _run_script(fake_home: Path, script: Path, *args: str) -> tuple:
@@ -389,6 +395,79 @@ def case_t4(check) -> None:
             check(f"4d 钩子内容含 refs/tags/v* 门控 {repo.name}", "refs/tags/v*" in hook_text, "")
 
 
+def _strip_forge_channel(fake_home: Path) -> None:
+    """从伪用户目录的安装登记里摘掉业务锻造师技能通道登记（模拟首次刷新或登记被摘）。
+
+    Args:
+        fake_home: 伪用户目录（其 .workbuddy/plugins/installed_plugins.json 被改写）。
+    """
+    path = fake_home / ".workbuddy" / "plugins" / "installed_plugins.json"  # path：伪用户目录的安装登记文件
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["plugins"].pop(FORGE_CHANNEL_KEY, None)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def case_t5(check) -> None:
+    """T5 首次刷新：业务锻造师技能通道登记不存在时，整链刷新一次成功并补建登记。"""
+    with tempfile.TemporaryDirectory(prefix="wb-refresh-t5-") as tmp:
+        env = _make_e2e_env(Path(tmp))
+        fake_home = env.fake_home
+        wb = fake_home / ".workbuddy"  # wb：伪用户目录下的 WorkBuddy 宿主目录
+        # 团队安装脚本第 4 步校验会调用 hub 仓口径闸门：夹具里放替身，让校验链走通
+        (env.hub_repo / "tools").mkdir()
+        (env.hub_repo / "tools" / "check_principles.py").write_text(GATE_STUB, encoding="utf-8")
+        installed_path = wb / "plugins" / "installed_plugins.json"  # installed_path：伪用户目录的安装登记文件
+
+        #   5a. 首次刷新（先摘掉技能通道登记）：整链一次成功，不出现通道登记缺失的校验失败
+        _strip_forge_channel(fake_home)
+        code, out = _run_script(fake_home, REFRESH_SCRIPT)
+        check("5a 首次刷新退出码为 0", code == 0, f"退出码={code}\n{out[-900:]}")
+        check("5a 输出含「✅ 刷新完成」且不含「❌ 有失败项」",
+              "✅ 刷新完成" in out and "❌ 有失败项" not in out, out[-500:])
+        check("5a 输出不含技能通道登记缺失的校验失败行", "的安装登记不是 v" not in out, out[-700:])
+        check("5a 两个安装脚本均「→ exit 0」且 forge 技能运行时为 ✅",
+              out.count("→ exit 0") == 2 and "✅ forge 技能副本" in out, out[-900:])
+
+        #   5b. 技能通道登记已补建：版本与运行时副本路径正确，其余五个包登记齐
+        installed = json.loads(installed_path.read_text(encoding="utf-8")).get("plugins", {})  # installed：刷新后的安装登记
+        rec = installed.get(FORGE_CHANNEL_KEY, [{}])[0]  # rec：业务锻造师技能通道登记
+        check("5b 技能通道登记 version 为 1.0.0", rec.get("version") == "1.0.0", f"{rec}")
+        expected_cache = wb / "plugins" / "cache" / "aquilair-forge" / "aquilair-skill-forge" / "1.0.0"  # expected_cache：技能通道运行时副本应落的位置
+        check("5b 技能通道登记 installPath 指向 aquilair-forge 市场运行时副本",
+              Path(str(rec.get("installPath"))) == expected_cache, f"{rec.get('installPath')}")
+        check("5b 技能通道运行时副本清单在位",
+              (expected_cache / ".codebuddy-plugin" / "plugin.json").is_file(), "")
+        for key in ("aquilair-ontology-forge@my-experts",) + tuple(name + "@my-experts" for name in HUB_PACKAGE_NAMES):
+            check(f"5b {key} 登记版本为 1.0.0",
+                  installed.get(key, [{}])[0].get("version") == "1.0.0", f"{installed.get(key)}")
+
+        #   5c. 日志落盘且记录了本次刷新的成功结果
+        log_path = wb / "logs" / "aquilair-refresh.log"  # log_path：刷新链路日志（伪用户目录内）
+        log_text = log_path.read_text(encoding="utf-8") if log_path.is_file() else ""  # log_text：日志全文（缺失时为空串）
+        check("5c 日志文件已生成", log_path.is_file(), "")
+        check("5c 日志含两行「→ exit 0」与 forge 技能运行时结果行",
+              log_text.count("→ exit 0") >= 2 and "forge 技能运行时:" in log_text, log_text[-400:])
+
+        #   5d. 幂等：紧接着再刷新一次仍成功
+        code, out = _run_script(fake_home, REFRESH_SCRIPT)
+        check("5d 第二次刷新退出码为 0", code == 0, f"退出码={code}\n{out[-600:]}")
+
+        #   5e. 登记被摘后刷新：不报失败且登记再次补建
+        _strip_forge_channel(fake_home)
+        code, out = _run_script(fake_home, REFRESH_SCRIPT)
+        check("5e 摘掉登记后刷新退出码为 0", code == 0, f"退出码={code}\n{out[-900:]}")
+        installed = json.loads(installed_path.read_text(encoding="utf-8")).get("plugins", {})  # installed：再次刷新后的安装登记
+        check("5e 技能通道登记再次补建（version 1.0.0）",
+              installed.get(FORGE_CHANNEL_KEY, [{}])[0].get("version") == "1.0.0",
+              f"{installed.get(FORGE_CHANNEL_KEY)}")
+
+        #   5f. 状态对比：六个包的仓库 / 卡片 / 技能三列版本全部一致
+        code, out = _run_script(fake_home, REFRESH_SCRIPT, "--status")
+        flags = [line.split()[-1] for line in out.splitlines()  # flags：六行状态的末列（一致 / 落后 / 缺包）
+                 if line.strip().endswith(("一致", "落后", "缺包"))]
+        check("5f --status 六行状态全部为「一致」", code == 0 and flags == ["一致"] * 6, f"{flags}")
+
+
 # ===========三、报告与入口==========
 def main() -> int:
     """依次执行全部用例并输出中文报告。
@@ -402,6 +481,7 @@ def main() -> int:
         ("T2 路径推导", case_t2),
         ("T3 缺配置即拒绝", case_t3),
         ("T4 隔离环境端到端", case_t4),
+        ("T5 首次刷新", case_t5),
     ]
     failed = False
     for label, case_fn in cases:

@@ -14,10 +14,11 @@ WorkBuddy 里"卡片"和"能力"来自两个不同位置，必须一起刷新才
 
 它做什么（幂等）
 ──────────────
-  1. install_aquilair_workbuddy.py --no-backup   → aquilair-ontology-forge、aquilair-skill-forge 的卡片副本 + aquilair-ontology-forge 技能登记
-  2. install_aquilair_team.py --no-backup        → 四个业务域独立专家的卡片副本 + 技能登记
-  3. sync_forge_runtime()                        → forge 技能运行时副本 + 安装登记
-     （forge 的技能只走 aquilair-forge 这一条通道，避免同名技能在 my-experts 再装一份）
+  1. sync_forge_runtime()                        → forge 技能运行时副本 + 安装登记
+     （forge 的技能只走 aquilair-forge 这一条通道，避免同名技能在 my-experts 再装一份；
+       必须排在两个安装脚本之前——install_aquilair_workbuddy.py 的校验要求这条安装登记已存在）
+  2. install_aquilair_workbuddy.py --no-backup   → aquilair-ontology-forge、aquilair-skill-forge 的卡片副本 + aquilair-ontology-forge 技能登记
+  3. install_aquilair_team.py --no-backup        → 四个业务域独立专家的卡片副本 + 技能登记
   4. 汇总结果写日志 ~/.workbuddy/logs/aquilair-refresh.log
 
 位置与配置
@@ -411,6 +412,12 @@ def main() -> int:
         print(f"  {repo_name} @ {repo_head(repo)}{dirty}")
     print()
 
+    # forge 技能运行时先行：它写入的安装登记是 install_aquilair_workbuddy.py 校验的前提，
+    # 排在后面会让首次刷新（登记尚不存在）在第 1 步误报失败
+    print("---- forge 技能运行时")
+    ok, msg = sync_forge_runtime()
+    print(f"   {'✅' if ok else '❌'} {msg}")
+
     results: list[tuple[str, int, str]] = []
     for script, label in STEPS:
         print(f"---- {label} · {script}")
@@ -420,10 +427,7 @@ def main() -> int:
             print(f"   {ln}")
         print(f"   → exit {code}")
 
-    print("---- forge 技能运行时")
-    ok, msg = sync_forge_runtime()
     extra = [f"forge 技能运行时: {msg}"] + pulled
-    print(f"   {'✅' if ok else '❌'} {msg}")
 
     append_log(args.trigger, results, extra)
     failed = [s for s, c, _ in results if c != 0]
